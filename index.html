@@ -458,7 +458,7 @@ if(s.primed){s.cmp=s.pto?-(25+45*cl(T/3500,0,1)+10*(s.rpm-IDLE)/1800):0;if(!(s.s
 if(s.foamOn&&(s.fLP||s.fHP)&&s.ftank>0){const wl=s.fLP?f[0]+f[1]+f[6]:0,wh=s.fHP&&s.hp<2700?f[4]+f[5]:0,c=wl+wh;if(c>0){const k=d/60*TS;s.ftank=Math.max(0,s.ftank-(wl*s.fpL+wh*s.fpH)/100*k);s.sft.lw+=wl*k;s.sft.lf+=wl*s.fpL/100*k;s.sft.hw+=wh*k;s.sft.hf+=wh*s.fpH/100*k;s.fres=300;if(s.fLP){if(f[0]>1)s.fu.L0=1;if(f[1]>1)s.fu.L1=1;if(f[6]>1)s.fu.M=1}if(s.fHP&&s.hp<2700){if(f[4]>1)s.fu.R0=1;if(f[5]>1)s.fu.R1=1}}}
 else if(s.fres>0&&f[0]+f[1]+f[4]+f[5]+f[6]>1)s.fres=Math.max(0,s.fres-300*d/5);
 // Foam tank filling
-if(s.fill){if(!s.tube||s.ftank>=60||s.fillT>=60)s.fill=0;else{s.ftank=Math.min(60,s.ftank+19/60*d*TS);s.fillT+=d}}/* Round 63: foam fill pump, 19 L/min, real time, stops at full, after 60 s, or when the tube is removed */
+if(s.fill){if(!s.tube||s.ftank>=60||s.fillT>=60)s.fill=0;else{s.ftank=Math.min(60,s.ftank+19/60*d*TS);s.fillT+=d*TS}}/* Round 63: foam fill pump, 19 L/min, real time, stops at full, after 60 s, or when the tube is removed */
 // Test me engine, guided step completion, then redraw and sound update
 if(SC[sc].lopq&&!s.did.lopAsk&&s.done[SC[sc].s.findIndex(p=>p[2]=='dl0')]){s.did.lopAsk=1;$('#lopq').style.display='flex'}
 // Round 46: flow-screen checks before adding/closing deliveries, and Auto prompt when only HP or only LP flows
