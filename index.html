@@ -121,7 +121,7 @@ ptoidle:['PTO would not disengage','Press IDLE first to return the engine to idl
 foamres:['Pump shut down with foam still in the system','Turn foam off, then flow water until it runs clear before shutting down. Residue is left in the pump and hoses.'],
 dry:['Pump ran dry','Do not run the pump dry (except momentarily at low revs). Check tank-to-pump is open or prime is established, and watch tank level.'],
 tankdry:['Water tank emptied','Keep an eye on tank level and establish supply (feeder to tank inlet). The tank only refills automatically below 75% if the water being supplied exceeds the water being used, i.e. you are not overrunning the supply. Use Tank Brim to fill the tank, or to check available water if the inlet valve is closed.'],
-burst:['LPD hose burst – over-pressurised','LP pressure rose above a safe level. In combination, use Manual mode and keep LP around 800 kPa. Check LP does not exceed 1050 kPa when throttling up.'],
+burst:['CRITICAL SAFETY FAILURE – LPD hose burst','LP pressure rose above a safe level. In combination, use Manual mode and keep LP around 800 kPa. Check LP does not exceed 1050 kPa when throttling up.'],
 autocombo:['Auto mode used with High and Low together','Run combination in Manual mode (PUMP MODE). In Auto, if a hose reel branch shuts off the throttle reduces for ALL deliveries, including the LPDs, leaving them with insufficient pressure and flow.'],
 stageauto:['Engaged high pressure in Auto mode with LPDs flowing','Use Manual mode (PUMP MODE) BEFORE engaging the high pressure stage. In Auto the pump targets the requested pressure on the HP stage, so low pressure drops (to about 250 kPa) and the LPDs lose pressure and flow.'],
 holder:['Hose reel pressurised with branch still in holder','The branch holder is not designed to hold the branch under pressure. Pull the branch out before pressing the hose reel button.'],
@@ -368,8 +368,8 @@ const G=id=>({brake:S.brake,neu:S.neu,feed:S.feed,susp:S.susp,inlet:S.inlet,gear
  * @returns {string} a short phrase for the toast, or '' when nothing is connected.
  */
 function lkBusy(k){const s=S,o=[];if(k==0){if(s.dl[0]>0||s.dl[1]>0)o.push('an LPD (1 or 2) is open');if(s.reel[0])o.push('the N/S hose reel is open');if(s.hd>0)o.push('the HP outlet is open')}else{if(s.dl[2]>0||s.dl[3]>0)o.push('an LPD (3 or 4) is open');if(s.reel[1])o.push('the O/S hose reel is open');if(s.mv>.001)o.push('the deck monitor valve is open');if(s.bt.on)o.push('the B-type is connected')}if((s.susp||s.inlet)&&(s.ss?1:0)==k)o.push('the suction is connected or the suction inlet is open');return o.join(' and ')}
-function bay(id,v){const s=S;if(id=='stb'){stgO();return}if(id=='gear')id=v=='D'?'gearD':v=='R'?'gearR':'neu';if(id=='feedn'){const n=+v;rec(n?'Feeder hoses: '+n:'Feeder hose off');s.feed=n?1:0;if(n)s.nf=n;return}/* Round 59: ssd = suction side selector (blocked while the hose is connected or the inlet is open). The hose, the inlet and Reposition can only be worked from the panel of the selected side; priming from the other side still works once connected and open. */if(id=='ssd'){const n=+v?1:0;if(n==(s.ss?1:0))return;if(s.susp||s.inlet){UI.bH='';toast(['Suction already connected','Remove the suction hose and close the suction inlet before changing the suction side.']);return}s.ss=n;rec('Suction side '+(n?'O/S':'N/S'));return}if((id=='susp'||id=='inlet'||id=='repo')&&V!=(s.ss?'OS':'NS')){toast(['Wrong side for the suction','The suction is set up on the '+(s.ss?'O/S':'N/S')+' side. Switch to the '+(s.ss?'O/S':'N/S')+' panel (tab at top) to connect or disconnect the hose, work the inlet or reposition it.']);return}if(id=='repo'){rec('Reposition suction into water');s.leak=0;if(s.pto&&s.susp&&s.inlet){s.ttp=0;s.draft=1;s.ap=0;s.pT=0;/* Round 59: re-priming after loss of prime leaves the LP/HP stage and the Auto target alone; only engaging the PTO or pressing DRAFTING resets to LP and Manual. */if(s.mode=='man')s.fresh=1}log('ok','Suction repositioned into water – priming again');return}if(id=='gearD'||id=='gearR'||id=='neu'){const g=id=='neu'?'N':id=='gearD'?'D':'R';if(s.gear==g)return;rec('Transmission '+g);s.gear=g;s.neu=g=='N'?1:0;if(g!='N'&&s.pto&&!(s.pend>0)){s.rset=IDLE;s.tgt=0;s.preset=null;s.sl=1.2;s.pend=1.4;flag('brakeoff')}return}const mn=id.match(/^nf(\d)$/);if(mn){s.nf=+mn[1];rec('Feeder hoses: '+s.nf);return}const ml=id.match(/^lock(\d)$/);if(ml){/* Round 60: a locker cannot be closed while deliveries, the B-type or the suction on that side are connected, and cannot be opened while the lockers are locked from the cab screen (s.bl) */const k=+ml[1],nm=k?'O/S':'N/S';if(s.lock[k]){const b=lkBusy(k);if(b){toast(['Pump locker in use','The '+nm+' pump locker cannot be closed while '+b+'.']);return}}else if(s.bl){toast(['Pump lockers are locked','The pump lockers were locked from the cab screen. Unlock them there before opening the '+nm+' pump locker.']);return}s.lock[+ml[1]]^=1;rec('Pump locker '+(ml[1]=='0'?'N/S':'O/S')+(s.lock[+ml[1]]?' opened':' closed'));return}if((id=='susp'||id=='inlet')&&!s[id]&&!(s.lock[0]||s.lock[1])){toast(['Pump locker closed','Open a pump locker (Pump locker N/S or O/S in the left column) before connecting the suction hose or opening the suction inlet.']);return}if(id=='radio'){if(!s.did.radio||s.did.crewsOK){s.did.radio=1;s.did.radioT=s.t;s.did.crewsOK=0;rec('Radio crews to dial down and withdraw');log('info','Crews radioed – dial down and withdraw to a place of safety')}return}rec((BL[id]||id)+(id=='lop'?'':G(id)?' off':' on'));if(id=='lop'){if(s.primed){s.primed=0;s.rset=IDLE;s.leak=1;s.did.lop=1;log('info','Prime lost – air leak on suction')}return}
-const m=id.match(/^(lock|bo|dl)(\d)$/);if(m){const a={lock:s.lock,bo:s.bo,dl:s.dl}[m[1]],i=+m[2];a[i]^=1;if(m[1]=='dl'&&a[i]&&s.mode=='auto'&&s.stage=='HP')flag('autocombo');return}
+function bay(id,v){const s=S;if(id=='stb'){if(S.tm&&S.tm.sc){mbox('The feeder flow is set by the scenario.');return}stgO();return}if(id=='gear')id=v=='D'?'gearD':v=='R'?'gearR':'neu';if(id=='feedn'){const n=+v;rec(n?'Feeder hoses: '+n:'Feeder hose off');s.feed=n?1:0;if(n)s.nf=n;return}/* Round 59: ssd = suction side selector (blocked while the hose is connected or the inlet is open). The hose, the inlet and Reposition can only be worked from the panel of the selected side; priming from the other side still works once connected and open. */if(id=='ssd'){const n=+v?1:0;if(n==(s.ss?1:0))return;if(s.susp||s.inlet){UI.bH='';toast(['Suction already connected','Remove the suction hose and close the suction inlet before changing the suction side.']);return}s.ss=n;rec('Suction side '+(n?'O/S':'N/S'));return}if((id=='susp'||id=='inlet'||id=='repo')&&V!=(s.ss?'OS':'NS')){toast(['Wrong side for the suction','The suction is set up on the '+(s.ss?'O/S':'N/S')+' side. Switch to the '+(s.ss?'O/S':'N/S')+' panel (tab at top) to connect or disconnect the hose, work the inlet or reposition it.']);return}if(id=='repo'){rec('Reposition suction into water');s.leak=0;if(s.pto&&s.susp&&s.inlet){s.ttp=0;s.draft=1;s.ap=0;s.pT=0;/* Round 59: re-priming after loss of prime leaves the LP/HP stage and the Auto target alone; only engaging the PTO or pressing DRAFTING resets to LP and Manual. */if(s.mode=='man')s.fresh=1}log('ok','Suction repositioned into water – priming again');return}if(id=='gearD'||id=='gearR'||id=='neu'){const g=id=='neu'?'N':id=='gearD'?'D':'R';if(s.gear==g)return;rec('Transmission '+g);s.gear=g;s.neu=g=='N'?1:0;if(g!='N'&&s.pto&&!(s.pend>0)){s.rset=IDLE;s.tgt=0;s.preset=null;s.sl=1.2;s.pend=1.4;flag('brakeoff')}return}const mn=id.match(/^nf(\d)$/);if(mn){s.nf=+mn[1];rec('Feeder hoses: '+s.nf);return}const ml=id.match(/^lock(\d)$/);if(ml){/* Round 60: a locker cannot be closed while deliveries, the B-type or the suction on that side are connected, and cannot be opened while the lockers are locked from the cab screen (s.bl) */const k=+ml[1],nm=k?'O/S':'N/S';if(s.lock[k]){const b=lkBusy(k);if(b){toast(['Pump locker in use','The '+nm+' pump locker cannot be closed while '+b+'.']);return}}else if(s.bl){toast(['Pump lockers are locked','The pump lockers were locked from the cab screen. Unlock them there before opening the '+nm+' pump locker.']);return}s.lock[+ml[1]]^=1;rec('Pump locker '+(ml[1]=='0'?'N/S':'O/S')+(s.lock[+ml[1]]?' opened':' closed'));return}if((id=='susp'||id=='inlet')&&!s[id]&&!(s.lock[0]||s.lock[1])){toast(['Pump locker closed','Open a pump locker (Pump locker N/S or O/S in the left column) before connecting the suction hose or opening the suction inlet.']);return}if(id=='radio'){if(!s.did.radio||s.did.crewsOK){s.did.radio=1;s.did.radioT=s.t;s.did.crewsOK=0;rec('Radio crews to dial down and withdraw');log('info','Crews radioed – dial down and withdraw to a place of safety')}return}rec((BL[id]||id)+(id=='lop'?'':G(id)?' off':' on'));if(id=='lop'){if(s.primed){s.primed=0;s.rset=IDLE;s.leak=1;s.did.lop=1;log('info','Prime lost – air leak on suction')}return}
+const m=id.match(/^(lock|bo|dl)(\d)$/);if(m){const a={lock:s.lock,bo:s.bo,dl:s.dl}[m[1]],i=+m[2];if(m[1]=='dl'&&!a[i]&&brstStop(i))return;a[i]^=1;if(m[1]=='dl'&&a[i]&&s.mode=='auto'&&s.stage=='HP')flag('autocombo');return}
 s[id]^=1;if(id=='susp')s.leak=0;if(id=='brake'&&!s.brake){s.mt=0;log('info','Park brake off – light mast lowering')}if((id=='brake'||id=='neu')&&!s[id]&&s.pto&&!(s.pend>0)){s.rset=IDLE;s.tgt=0;s.preset=null;s.sl=1.2;s.pend=1.4;flag('brakeoff')}if(id=='inlet'&&!s.inlet&&s.primed)s.primed=0}
 // ===== tick(): the simulation. Runs every 0.25 s: revs, pressures, flows, tank, foam, faults, then redraws the screen and updates sound =====
 // ===== Pump model from the Godiva curves (DS628 low pressure, DS631 high pressure). Pump rpm = GEAR (1.4) x engine rpm. =====
@@ -437,7 +437,7 @@ if(hasW&&!s.draft){for(let i=0;i<4;i++)if(s.dl[i]&&(lowT||s.lp>40))f[i]=(lowT?.2
 // Shut nozzles give no flow, the pump cannot exceed 4000 L/min (the monitor gets priority), then the B-type return flow is worked out
 f.forEach((x,i)=>{if(!s.nz[i]&&!(B.on&&i==B.d)&&!(i==s.tfd&&s.tf))f[i]=0});{const sm=f.reduce((a,b)=>a+b,0);if(sm>cap){const oo=sm-f[6],mm=Math.min(f[6],cap),k=oo>0?Math.min(1,(cap-mm)/oo):1;f[6]=mm;for(let i=0;i<6;i++)f[i]*=k;f[7]*=k}}/* Round 61: while the residual water runs out (tePh 1) the total flow is limited to teQ (80 to 100 L/min) */if(s.tePh==1){const sm=f.reduce((a,b)=>a+b,0);if(sm>s.teQ){const k=s.teQ/sm;for(let i=0;i<8;i++)f[i]*=k}}s.f=f;{const bd=B.on?f[B.d]:0,br=bd>1?(B.lost?bd:bd*850/240)*(1-B.blk):0;s.btR=br;s.btRt=(B.r=='tank'&&(s.valve||s.brimH))?br:0}
 // An LPD hose bursts if low pressure stays above 1050 kPa
-if(open&&s.lp>1050){s.over+=d;if(s.over>2){s.dl[s.dl.findIndex(x=>x)]=0;s.over=0;flag('burst')}}else s.over=Math.max(0,s.over-d);
+if(open&&s.lp>1050){s.over+=d;if(s.over>2){const bi=s.dl.findIndex(x=>x);s.dl[bi]=0;s.over=0;(s.brst=s.brst||[])[bi]=1;flag('burst');burstSay(bi)}}else s.over=Math.max(0,s.over-d);
 // Note in the log when water out first exceeds water in
 {const Ti=f.reduce((a,b)=>a+b,0),Tin=tinAll(s);if(!s.ovr&&Ti>50&&Ti>Tin+25&&!tkN()){s.ovr=1;s.ovrNote='Water out ('+Math.round(Ti)+' LPM) first exceeded water in ('+Math.round(Tin)+' LPM) – tank at '+Math.round(s.tank/13.5)+'%. Just before this you: '+seqS();log('bad','⚠ Water out ('+Math.round(Ti)+' LPM) first exceeded water in ('+Math.round(Tin)+' LPM) – tank '+Math.round(s.tank/13.5)+'%. Last actions: '+seqS())}}
 // Foam will not work with high pressure above 2700 kPa
@@ -464,7 +464,8 @@ s.cmp=0;if(s.draft&&s.pT>=57){s.draft=0;s.ap=0;s.pT=0;log('info','Primer timed o
 // Compound gauge when primed: more flow and revs give more vacuum
 if(s.primed){s.cmp=s.pto?-(25+45*cl(T/3500,0,1)+10*(s.rpm-IDLE)/1800):0;if(!(s.susp&&s.inlet))s.primed=0}
 // Foam concentrate use, and flushing foam out of the system
-if(s.foamOn&&(s.fLP||s.fHP)&&s.ftank>0){const wl=s.fLP?f[0]+f[1]+f[6]:0,wh=s.fHP&&s.hp<2700?f[4]+f[5]:0,c=wl+wh;if(c>0){const k=d/60*TS;s.ftank=Math.max(0,s.ftank-(wl*s.fpL+wh*s.fpH)/100*k);s.sft.lw+=wl*k;s.sft.lf+=wl*s.fpL/100*k;s.sft.hw+=wh*k;s.sft.hf+=wh*s.fpH/100*k;s.fres=300;if(s.fLP){if(f[0]>1)s.fu.L0=1;if(f[1]>1)s.fu.L1=1;if(f[6]>1)s.fu.M=1}if(s.fHP&&s.hp<2700){if(f[4]>1)s.fu.R0=1;if(f[5]>1)s.fu.R1=1}}}
+/* Round 70: HP injection stops at 2700 kPa (reading falls over 4 s) and restarts 5 s after pressure drops */if(s.hp>=2700){s.hfW=5;s.hfd=Math.max(0,(s.hfd??1)-d/4)}else if(s.hfW>0)s.hfW-=d;else s.hfd=1;if(s.sfPr>0)s.sfPr-=d;
+if(s.foamOn&&(s.fLP||s.fHP)&&s.ftank>0){const wl=s.fLP&&f[0]+f[1]+f[6]>50?f[0]+f[1]+f[6]:0,wh=s.fHP&&s.hp<2700&&!(s.hfW>0)&&f[4]+f[5]>20?f[4]+f[5]:0,c=wl+wh;if(c>0){const k=d/60*TS;s.ftank=Math.max(0,s.ftank-(wl*s.fpL+wh*s.fpH)/100*k);s.sft.lw+=wl*k;s.sft.lf+=wl*s.fpL/100*k;s.sft.hw+=wh*k;s.sft.hf+=wh*s.fpH/100*k;s.fres=300;if(s.fLP){if(f[0]>1)s.fu.L0=1;if(f[1]>1)s.fu.L1=1;if(f[6]>1)s.fu.M=1}if(s.fHP&&s.hp<2700){if(f[4]>1)s.fu.R0=1;if(f[5]>1)s.fu.R1=1}}}
 else if(s.fres>0&&f[0]+f[1]+f[4]+f[5]+f[6]>1)s.fres=Math.max(0,s.fres-300*d/5);
 // Foam tank filling
 if(s.fill){if(!s.tube||s.ftank>=60||s.fillT>=60)s.fill=0;else{s.ftank=Math.min(60,s.ftank+19/60*d*TS);s.fillT+=d*TS}}/* Round 63: foam fill pump, 19 L/min, real time, stops at full, after 60 s, or when the tube is removed */
@@ -587,9 +588,9 @@ if(f.scr=='maint'){f.scr='presets';return}
 if(id=='sfscr')return;
 if(id=='sfL4'){if(f.scr=='settings')f.scr=f.prev;else f.scr=f.scr=='presets'?'inj':'presets';if(f.scr!='settings')f.prev=f.scr;return}
 if(id=='sfR4'){f.scr=f.scr=='settings'?f.prev:'settings';return}
-if(f.scr=='settings'){if(id=='sfzw'){s.sft.hw=s.sft.lw=0}if(id=='sfzf'){s.sft.hf=s.sft.lf=0}return}
+if(f.scr=='settings'){if(id=='sfpr'){s.sfPr=5;f.scr='inj';f.prev='inj'}if(id=='sfzw'){s.sft.hw=s.sft.lw=0}if(id=='sfzf'){s.sft.hf=s.sft.lf=0}return}
 if(f.scr=='presets'){const m={sfL1:['H',.1],sfL2:['H',.3],sfL3:['H',.5],sfR1:['L',.1],sfR2:['L',.3],sfR3:['L',.5]}[id];if(m){sfBeep(900,.06);if(m[0]=='H'){s.fHP=1;s.fpH=m[1]}else{s.fLP=1;s.fpL=m[1];s.did.fon=1}s.did.fpct=1;f.scr='inj';f.prev='inj'}return}
-if(f.scr=='inj'){const r=id[2]=='R',k=r?'fpL':'fpH';if(id[3]=='1'){if(r){s.fLP^=1;if(s.fLP)s.did.fon=1}else s.fHP^=1}else if(id[3]=='2'){s[k]=Math.min(3,+(s[k]+.1).toFixed(1));s.did.fpct=1}else if(id[3]=='3'){s[k]=Math.max(.1,+(s[k]-.1).toFixed(1));s.did.fpct=1}}}
+if(f.scr=='inj'){const r=id[2]=='R',k=r?'fpL':'fpH';if(id[3]=='1'){if(r){s.fLP^=1;if(s.fLP)s.did.fon=1}else s.fHP^=1}else if(id[3]=='2'){s[k]=Math.min(6,+(s[k]+.1).toFixed(1));s.did.fpct=1}else if(id[3]=='3'){s[k]=Math.max(.1,+(s[k]-.1).toFixed(1));s.did.fpct=1}}}
 /**
  * sfHtml(s): SmartFOAM controller HTML (screen, buttons, flows in L/min).
  * @returns {string} HTML.
@@ -597,15 +598,15 @@ if(f.scr=='inj'){const r=id[2]=='R',k=r?'fpL':'fpH';if(id[3]=='1'){if(r){s.fLP^=
 function sfHtml(s){const f=s.sf,now=Date.now(),B=id=>`<button class="sfb${f.pr==id&&now-f.prT<200?' on':''}" data-b="${id}"><i></i></button>`,fl=[s.f[4]+s.f[5],s.f[0]+s.f[1]+s.f[6]];
 const nav=`<div class="sfn"><span>\u2302</span><span>\u2630</span></div>`;
 const card=k=>{const a=k?s.fLP:s.fHP,col=k?'#fde047':'#a3e635',bd=k?'#facc15':'#22c55e',on=a?`background:${bd};border-color:${bd};color:#000`:'',pc=k?s.fpL:s.fpH,T=k?s.sft.lw:s.sft.hw,F=k?s.sft.lf:s.sft.hf,rv=k?'flex-direction:row-reverse':'';
-return `<div class="sfk" style="${a?`background:${k?'#3b2a05':'#052e1c'};border-color:${bd}`:''}"><div class="sfh" style="${rv}"><div class="sfp" style="${on}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></div><span style="color:${a?(a&&s.ftank<=.05?'#f87171':col):'#a1a1aa'}">${a&&s.ftank<=.05?'NO FOAM':'System '+(k+1)+' Water Flow [LPM]'}</span></div><div class="sfm" style="${rv}"><div class="sfa"><div style="${on}">\u25b2</div><div style="${on}">\u25bc</div></div><div class="sff" style="text-align:${k?'left':'right'};color:${a?col:'#d4d4d8'}">${Math.round(fl[k])}</div></div><div class="sfr2" style="${rv}"><div class="sfc"><small>A%</small><b style="color:${a?col:'#d4d4d8'}">${pc.toFixed(1)}</b></div><div class="sfc" style="text-align:${k?'left':'right'}"><small>Total Foam <b>${F.toFixed(2)}</b></small><small>Total Water <b>${Math.round(T)}</b></small></div></div><div class="sfr"><div style="width:${Math.min(100,pc/3*100)}%;background:${a?col:'#52525b'}"></div></div></div>`};
+return `<div class="sfk" style="${a?`background:${k?'#3b2a05':'#052e1c'};border-color:${bd}`:''}"><div class="sfh" style="${rv}"><div class="sfp" style="${on}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></div><span style="color:${a?(a&&s.ftank<=.05?'#f87171':col):'#a1a1aa'}">${a&&s.ftank<=.05?'NO FOAM':'System '+(k+1)+' Water Flow [LPM]'}</span></div><div class="sfm" style="${rv}"><div class="sfa"><div style="${on}">\u25b2</div><div style="${on}">\u25bc</div></div><div class="sff" style="text-align:${k?'left':'right'};color:${a?col:'#d4d4d8'}">${Math.round(fl[k]*(k||!s.fHP?1:s.hfd??1))}</div></div><div class="sfr2" style="${rv}"><div class="sfc"><small>A%</small><b style="color:${a?col:'#d4d4d8'}">${pc.toFixed(1)}</b></div><div class="sfc" style="text-align:${k?'left':'right'}"><small>Total Foam <b>${F.toFixed(2)}</b></small><small>Total Water <b>${Math.round(T)}</b></small></div></div><div class="sfr"><div style="width:${Math.min(100,pc/3*100)}%;background:${a?col:'#52525b'}"></div></div></div>`};
 const pre=(c,b,id,l)=>`<button class="sfq2" style="background:${c};border-color:${b}" data-b="${id}">${l}</button>`;
 let h;
 if(f.scr=='splash')h=`<div class="sfs" style="background:#fff;color:#27272a;align-items:center"><div style="display:flex;justify-content:space-between;width:100%"><b style="color:#1d4ed8;border:2px solid #2563eb;border-radius:50%;padding:5px 3px;font-size:8px;font-style:italic">HALE</b><b style="color:#dc2626;font-style:italic">Class 1</b></div><div style="font:900 34px/1 sans-serif;font-style:italic">Smart<span style="color:#000">FOAM</span></div><div style="font-size:9px;color:#71717a;font-weight:700">BOOTING SYSTEM...</div></div>`;
 else if(f.scr=='maint')h=`<div class="sfs" style="background:#06b6d4;color:#fff;align-items:center;justify-content:center;text-align:center"><div style="background:#0891b2;border:1px solid #67e8f9;border-radius:12px;padding:14px"><div style="width:38px;height:38px;border:3px solid #fff;border-radius:50%;margin:0 auto 8px;font:italic 700 22px/32px serif">i</div><b style="font-size:14px">Interval Maintenance Items are due.</b><p style="margin:8px 0 0;color:#cffafe;font-size:9px">Touch anywhere on the screen or press any button to dismiss this message.</p></div></div>`;
 else if(f.scr=='presets')h=`<div class="sfs"><div class="sfg"><div>${[1,2,3].map((n,i)=>pre('#dc2626','#fb923c','sfL'+n,'HP FOAM '+['0.1','0.3','0.5'][i]+'%')).join('')}</div><div>${[1,2,3].map((n,i)=>pre('#9333ea','#d8b4fe','sfR'+n,'LP FOAM '+['0.1','0.3','0.5'][i]+'%')).join('')}</div></div>${nav}</div>`;
-else if(f.scr=='inj')h=`<div class="sfs"><div class="sfg">${card(0)}${card(1)}</div>${nav}</div>`;
+else if(f.scr=='inj')h=`<div class="sfs"><div class="sfg">${card(0)}${card(1)}</div>${sfBar(s)}${nav}</div>`;
 else{const d=new Date(),o=(c,l,id,x)=>`<div style="display:flex;align-items:center;gap:6px;${x||''}"${id?` data-b="${id}"`:''}><b style="min-width:26px;height:26px;border:2px solid ${c};border-radius:50%;display:flex;align-items:center;justify-content:center;color:${c};font-size:9px">${l[0]}</b><span style="color:${c};font-weight:600">${l[1]}</span></div>`;
-h=`<div class="sfs" style="color:#22d3ee"><div class="sfg" style="font-size:10px"><div style="align-items:flex-start;justify-content:flex-start;gap:10px">${o('#22d3ee',['\u03a3vv=0','Zero total water'],'sfzw','cursor:pointer')}${o('#a3e635',['\u03a3ooo=0','Zero total foam'],'sfzf','cursor:pointer')}${o('#fbbf24',['~','Simulated water flow'])}</div><div style="align-items:flex-end;justify-content:flex-start;gap:10px;text-align:right">${o('#22d3ee',['\u2699','Calibration/ Configuration'],'','flex-direction:row-reverse')}${o('#22d3ee',['\u2692!','Maintenance Minder'],'','flex-direction:row-reverse')}${o('#facc15',['\u21bb','Prime foam pump'],'','flex-direction:row-reverse')}</div></div><div style="text-align:center;border-top:1px solid #27272a;padding-top:3px"><span style="border:1px solid #a1a1aa;border-radius:4px;padding:1px 8px;color:#fff;font:14px monospace;background:#18181b">\u26a1 14.0</span><div style="font:10px monospace;color:#a1a1aa;margin-top:2px">${d.toLocaleString('en-US',{month:'short'}).toUpperCase()} ${d.getDate()}, ${d.getFullYear()} &nbsp; ${d.toTimeString().slice(0,8)}</div></div><div data-b="sfR4" style="position:absolute;right:6px;bottom:6px;cursor:pointer;width:26px;height:26px;border:2px solid #60a5fa;border-radius:50%;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700">\u2190</div></div>`}
+h=`<div class="sfs" style="color:#22d3ee"><div class="sfg" style="font-size:10px"><div style="align-items:flex-start;justify-content:flex-start;gap:10px">${o('#22d3ee',['\u03a3vv=0','Zero total water'],'sfzw','cursor:pointer')}${o('#a3e635',['\u03a3ooo=0','Zero total foam'],'sfzf','cursor:pointer')}${o('#fbbf24',['~','Simulated water flow'])}</div><div style="align-items:flex-end;justify-content:flex-start;gap:10px;text-align:right">${o('#22d3ee',['\u2699','Calibration/ Configuration'],'','flex-direction:row-reverse')}${o('#22d3ee',['\u2692!','Maintenance Minder'],'','flex-direction:row-reverse')}${o('#facc15',['\u21bb','Prime foam pump'],'sfpr','flex-direction:row-reverse')}</div></div><div style="text-align:center;border-top:1px solid #27272a;padding-top:3px"><span style="border:1px solid #a1a1aa;border-radius:4px;padding:1px 8px;color:#fff;font:14px monospace;background:#18181b">\u26a1 14.0</span><div style="font:10px monospace;color:#a1a1aa;margin-top:2px">${d.toLocaleString('en-US',{month:'short'}).toUpperCase()} ${d.getDate()}, ${d.getFullYear()} &nbsp; ${d.toTimeString().slice(0,8)}</div></div><div data-b="sfR4" style="position:absolute;right:6px;bottom:6px;cursor:pointer;width:26px;height:26px;border:2px solid #60a5fa;border-radius:50%;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700">\u2190</div></div>`}
 return `<div class="sf"><div class="sfT">CLASS 1<small>ELECTRONICS</small></div><div class="sfF"><div class="sfB">${B('sfL1')}${B('sfL2')}${B('sfL3')}${B('sfL4')}</div><div class="sfv${f.scr=='maint'?'':''}"${f.scr=='maint'?' data-b="sfscr"':''}>${h}</div><div class="sfB">${B('sfR1')}${B('sfR2')}${B('sfR3')}${B('sfR4')}</div></div><div class="sfT" style="color:#e4e4e7;font-size:18px;margin:6px 0 0">SmartFOAM</div></div>`}
 /**
  * draw(): redraws the screen: pump screen or cab screen, remotes, scene, task steps card and the pulsing highlight of the next guided control.
@@ -673,7 +674,7 @@ $('#tfs').textContent=s.tfd>=0?(s.tf?'LPD '+(s.tfd+1)+' returns to the tank fill
 $('#vgt').textContent=(V=='NS'?'Near Side LPD valves and high pressure outlet':V=='OS'?'Off Side LPD valves':'LPD valves')+' (drag the lever)';
 $('#vg').innerHTML=[['dl0','LPD 1','N/S foam'],['dl1','LPD 2','N/S foam'],['dl2','LPD 3','O/S water'],['dl3','LPD 4','O/S water'],['hd','High pressure outlet','']].map(([id,n,t],i)=>{const hd=id=='hd',j=hd?7:i,o=hd?s.hd:G(id);if(hd?V!='NS':(V=='NS'?i>1:V=='OS'?i<2:1))return'';return`<div class='vv${o?' on':''}${hl=='dlOS'?(i>1?' hl':''):/^dl/.test(hl)&&!hd?' hl':''}'><svg viewBox='0 0 70 90' data-t='${j}'><rect x='30' y='2' width='10' height='24' fill='${o&&s.f[j]>0?'#2f6bff':'#8a8f99'}'/><circle cx='35' cy='5' r='9' fill='none' stroke='#c9ced8' stroke-width='4'/><rect x='30' y='56' width='10' height='30' fill='#8a8f99'/><rect x='19' y='26' width='32' height='30' rx='8' fill='${hd?'#f0a8a8':'#b8860b'}'/><circle cx='35' cy='41' r='6' fill='#333'/><g transform='rotate(${Math.round((1-o)*90)} 35 41)'>${hd?"<rect x='33.6' y='41' width='2.8' height='36' rx='1.4' fill='#1f6bff'/>":"<rect x='32.6' y='41' width='4.8' height='28' rx='2' fill='#c8ccd4' stroke='#8d939d' stroke-width='.6'/><circle cx='35' cy='70' r='5.2' fill='#111' stroke='#2b2b2b' stroke-width='.8'/><circle cx='33.2' cy='68' r='1.5' fill='#fff' opacity='.22'/>"}</g></svg>${hd?n:n+' · '+t}<br><b>${o>0?Math.round(o*100)+'% OPEN':'CLOSED'}</b>${s.bt.on&&s.bt.d==i?'<div class="small">B-type drive</div>':s.tf&&s.tfd==i?'<div class="small">Connected to the tank fill inlet</div>':''}${!hd&&!(s.bt.on&&s.bt.d==i)&&!(s.tf&&s.tfd==i)&&SC[sc].tm?`<div class='fq' style='grid-template-columns:1fr 1fr'><span data-r='${i}:-1'>request ▼</span><span data-r='${i}:1'>request ▲</span></div>`:''}</div>`}).join('')+(V=='CAB'?'<p class="small">LPD valves are operated from the N/S (1 and 2) and O/S (3 and 4) pump panels only.</p>':'');
 // Bay control buttons (Suction options can be collapsed)
-if(s.leak&&s.susp&&!s.lkSeen){UI.suc=1;s.lkSeen=1}else if(!s.leak)s.lkSeen=0;const bh=([h,it])=>(h=='Suction options'?`<h3 data-u="suc" style="cursor:pointer">${UI.suc?'▾':'▸'} Suction setup</h3>`:h=='Foam'?`<h3 data-u="fm" style="cursor:pointer">${UI.fm||hl=='tube'?'▾':'▸'} Foam refill</h3>`:`<h3>${h}</h3>`)+'<div class="bg">'+(h=='Suction options'&&!UI.suc||h=='Foam'&&!UI.fm&&hl!='tube'?[]:V=='CAB'&&(h=='Water supply'||h=='Suction options')?[]:V=='CAB'&&h=='Vehicle'?it.filter(x=>!/^lock/.test(x[0])):h=='Suction options'&&s.leak&&s.susp?it.concat([['repo','Reposition suction into water']]):it).map(([id,t])=>id=='gear'?`<label class="${hl=='neu'?'hl':''}" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 4px">${t}<select data-sel="gear">${[['D','D (drive)'],['R','R (reverse)'],['N','N (neutral)']].map(([v,n])=>`<option value="${v}"${s.gear==v?' selected':''}>${n}</option>`).join('')}</select></label>`:id=='feedn'?`<label class="${hl=='feed'?'hl':''}" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 4px">${t}<select data-sel="feedn">${[0,1,2,3,4].map(n=>`<option value="${n}"${(s.feed?s.nf:0)==n?' selected':''}>${n}</option>`).join('')}</select></label>`:id=='ssd'?`<label style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 4px">${t}<select data-sel="ssd">${[[0,'N/S'],[1,'O/S']].map(([v,n])=>`<option value="${v}"${(s.ss?1:0)==v?' selected':''}>${n}</option>`).join('')}</select></label>`:`<button data-x="${id}" class="${G(id)?'on':''}${hl==id?' hl':''}"><span>${t}</span><b>${id=='lop'||id=='repo'||id=='stb'||id=='radio'?'▶':id=='inlet'||/^lock/.test(id)?(G(id)?'OPEN':'closed'):/^nf/.test(id)?(G(id)?'✓':''):id=='tf'?(S.tf?'LPD '+(S.tfd+1):'off'):G(id)?'ON':'off'}</b></button>`).join('')+'</div>';{const bH=BAY.filter(x=>x[0]!='Foam').map(bh).join('');if(UI.bH!==bH){UI.bH=bH;$('#bay').innerHTML=bH}}/* Round 60: in the cab screen view the locker buttons, Water supply, Suction setup (and its tank fill options) and B-type ejector contents are hidden */$('#susx').style.display=V!='CAB'&&(UI.suc||/^tf/.test(hl||''))?'block':'none';[...$('#btc').children].forEach(e=>{if(e.tagName!='SUMMARY')e.style.display=V=='CAB'?'none':''});$('#bay2').innerHTML=V=='NS'?BAY.filter(x=>x[0]=='Foam').map(bh).join(''):'';
+if(s.leak&&s.susp&&!s.lkSeen){UI.suc=1;s.lkSeen=1}else if(!s.leak)s.lkSeen=0;const bh=([h,it])=>(h=='Suction options'?`<h3 data-u="suc" style="cursor:pointer">${UI.suc?'▾':'▸'} Suction setup</h3>`:h=='Foam'?`<h3 data-u="fm" style="cursor:pointer">${UI.fm||hl=='tube'?'▾':'▸'} Foam refill</h3>`:`<h3>${h}</h3>`)+'<div class="bg">'+(h=='Suction options'&&!UI.suc||h=='Foam'&&!UI.fm&&hl!='tube'?[]:V=='CAB'&&(h=='Water supply'||h=='Suction options')?[]:V=='CAB'&&h=='Vehicle'?it.filter(x=>!/^lock/.test(x[0])):h=='Suction options'&&s.leak&&s.susp?it.concat([['repo','Reposition suction into water']]):it).map(([id,t])=>id=='gear'?`<label class="${hl=='neu'?'hl':''}" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 4px">${t}<select data-sel="gear">${[['D','D (drive)'],['R','R (reverse)'],['N','N (neutral)']].map(([v,n])=>`<option value="${v}"${s.gear==v?' selected':''}>${n}</option>`).join('')}</select></label>`:id=='feedn'?`<label class="${hl=='feed'?'hl':''}" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 4px">${t}<select data-sel="feedn">${[0,1,2,3,4].filter(n=>n<3||!(S.tm&&S.tm.sc)).map(n=>`<option value="${n}"${(s.feed?s.nf:0)==n?' selected':''}>${n}</option>`).join('')}</select></label>`:id=='ssd'?`<label style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 4px">${t}<select data-sel="ssd">${[[0,'N/S'],[1,'O/S']].map(([v,n])=>`<option value="${v}"${(s.ss?1:0)==v?' selected':''}>${n}</option>`).join('')}</select></label>`:`<button data-x="${id}" class="${G(id)?'on':''}${hl==id?' hl':''}"><span>${t}</span><b>${id=='lop'||id=='repo'||id=='stb'||id=='radio'?'▶':id=='inlet'||/^lock/.test(id)?(G(id)?'OPEN':'closed'):/^nf/.test(id)?(G(id)?'✓':''):id=='tf'?(S.tf?'LPD '+(S.tfd+1):'off'):G(id)?'ON':'off'}</b></button>`).join('')+'</div>';{const bH=BAY.filter(x=>x[0]!='Foam').map(bh).join('');if(UI.bH!==bH){UI.bH=bH;$('#bay').innerHTML=bH}}/* Round 60: in the cab screen view the locker buttons, Water supply, Suction setup (and its tank fill options) and B-type ejector contents are hidden */$('#susx').style.display=V!='CAB'&&(UI.suc||/^tf/.test(hl||''))?'block':'none';[...$('#btc').children].forEach(e=>{if(e.tagName!='SUMMARY')e.style.display=V=='CAB'?'none':''});$('#bay2').innerHTML=V=='NS'?BAY.filter(x=>x[0]=='Foam').map(bh).join(''):'';
 // Scene, remotes, and the highlight for the next guided step
 const at=performance.now()/1000;$('#scBg').innerHTML=sceneBg(s);$('#scene').innerHTML=scene(s);syncA($('#scene'),at);if(popWin){if(popWin.closed)popSet(0);else{try{const pd=popWin.document;pd.getElementById('scBg').innerHTML=sceneBg(s);pd.getElementById('scene').innerHTML=scene(s);syncA(pd,at)}catch(e){popSet(0)}}}{const ah=accH(s),ac=$('#acc');if(ac._h!==ah){ac.innerHTML=ah;ac._h=ah}}ltwU(s);lkOv(s);rmSync(s,hl);document.querySelectorAll('#tabs .hl,#btc.hl,#acc .hl,#fin.hl').forEach(e=>e.classList.remove('hl'));if(hl){const q=hl=='fin'?'#fin':hl.slice(0,2)=='bt'?'#btc':hl=='dlOS'?(V=='OS'?'#none':"#tabs [data-v='OS']"):hl.slice(0,3)=='tab'?`#tabs [data-v='${hl.slice(3)}']`:`#foam [data-b='${hl}'],#acc [data-b='${hl}']`;const e=document.querySelector(q);if(e)e.classList.add('hl')}if(TSEL)document.querySelectorAll(TSEL).forEach((e,k)=>{e.classList.add('th');if(!k)e.classList.add('ths')});tourFlow();
 // Task steps panel
@@ -1113,9 +1114,9 @@ function sceneBg(s){return"<svg viewBox='0 40 460 130'>"+NSDB+mirW0(NSBG(s,s.fir
  */
 function scene(s,flat){const fl=s.fire,carFire=s.tm&&s.tm.sup=='tk',pl=s.pl===undefined?1:s.pl,pt=168-13*pl,pp=s.primed?1:s.draft&&s.susp&&s.inlet?cl(s.pT/5,0,1):0,wy=carFire?130:120;let g="<svg viewBox='0 40 460 130'>"+NSD+(flat?NSDB+NSBG(s,fl,carFire):''),wf=fl>.03?Math.min(1,.25+fl):0;NSS.fl=fl;NSS.hw=0;WJN=0;const MIR=mirV(),g0=("<svg viewBox='0 40 460 130'>"+NSD).length,sL=MIR?swLg(s):s;const tn=performance.now();NSS.car=carFire?1:0;NSS.imp=[];
 // target: burning car (tank supply scenario) or burning house (every other scenario)
-{const dk=Math.min(.72,(s.dmg||0)*.75),cp=!s.fw&&s.fT>360?Math.min(1,(s.fT-360)/300):0,A=carFire?CARART:HOUSEART,Q=carFire?CTR:HTR,gy=carFire?394:368,bb=1-.5*cp;NSS.b=bb;g+=`<g transform='translate(${Q.x} ${Q.y}) scale(${Q.s})'><g transform='translate(0 ${(gy*(1-bb)).toFixed(1)}) scale(1 ${bb.toFixed(3)})'${dk>.01?` style='filter:brightness(${(1-dk).toFixed(2)})'`:''}>${A.replace(/@F/g,wf.toFixed(2))}</g></g>`}
+{const dk=Math.min(.72,(s.dmg||0)*.75),cp=!s.fw&&s.fT>360?Math.min(1,(s.fT-360)/300):0,A=carFire?CARART:HOUSEART,Q=carFire?CTR:HTR,gy=carFire?394:368,bb=1-.5*cp;NSS.b=bb;NSS.bld=s.tm&&s.tm.bld;if(NSS.bld)g+=bldSvg(bb,dk,fl);else g+=`<g transform='translate(${Q.x} ${Q.y}) scale(${Q.s})'><g transform='translate(0 ${(gy*(1-bb)).toFixed(1)}) scale(1 ${bb.toFixed(3)})'${dk>.01?` style='filter:brightness(${(1-dk).toFixed(2)})'`:''}>${A.replace(/@F/g,wf.toFixed(2))}</g></g>`}
 g+=lightsBack(sL);if(s.feed)for(let i=1;i<(s.nf||1);i+=2)g+=`<path d='M-6 ${150+i*3}Q8 ${146+i*2} ${20.4+(i>1?.3:0)} 136.2' stroke='#d3262f' fill='none' stroke-width='1'/>`;const hb=[],ti=g.length;g+="<g id='trkg' transform='translate("+(5+slideDx(s)).toFixed(2)+" 99.7) scale(.0995)'>"+(MIR?TRKM:TRK)+(s.lock[MIR?0:1]?(LKRI?`<image href='${LKRI}' x='449' y='158' width='117' height='226' preserveAspectRatio='xMidYMid slice'/>`:"<rect x='449' y='158' width='117' height='226' rx='2' fill='#000'/>"):'')+'</g>';if(s.feed)for(let i=0;i<(s.nf||1);i+=2){const ix=i?19:21.1,iy=i?138.1:138.4;g+=`<path d='M-6 ${150+i*3}Q8 ${148+i*3} ${ix} ${iy}' stroke='#d3262f' fill='none' stroke-width='1'/><circle cx='${ix}' cy='${iy}' r='.8' fill='#d3262f'/>`}/* Round 59: in the N/S (mirrored) view the light mast is drawn after the deck monitor so it sits in front of it; in the O/S view it stays behind. The suction hose and water are drawn only in the view of the side chosen in the Suction setup card (s.ss: 0 = N/S, 1 = O/S). */g+="<g id='trkx' transform='translate("+slideDx(s).toFixed(2)+" 0)'>"+lights(sL)+`${MIR?`${uT(monG(s))}<g transform='translate(3.2 0)'>${mastG(s)}</g>`:`<g transform='translate(3.2 0)'>${mastG(s)}</g>${uT(monG(s))}`}${pelmetN(sL)}</g>${s.susp&&(MIR?!s.ss:!!s.ss)?`<rect x='176' y='155' width='120' height='14' rx='2' fill='#16202e' stroke='#7d8aa0' stroke-width='2'/><rect x='177' y='${pt.toFixed(1)}' width='118' height='${(168-pt).toFixed(1)}' fill='#a9d8f5'/><path d='M51 136Q100 178 236 161' stroke='#fff' fill='none' stroke-width='4'/><circle cx='236' cy='161' r='4' fill='#ddd'/>${pp>0?`<path d='M236 161Q100 178 51 136' pathLength='100' stroke='#9fd6ff' fill='none' stroke-width='3' stroke-dasharray='${(pp*100).toFixed(1)} 100'/>`:''}`:''}<g transform='translate(3.2 0)'>${mastBeam(s)}</g>`;
-[[s.dl[0],s.f[0],'#ddd','L1'],[s.dl[1],s.f[1],'#ddd','L2'],[s.dl[2],s.f[2],'#ddd','L3'],[s.dl[3],s.f[3],'#ddd','L4'],[s.reel[0],s.f[4],'#e04050','N/S HR'],[s.reel[1],s.f[5],'#e04050','O/S HR'],[s.hd,s.f[7],'#e04050','HPO']].forEach(([o,f,c,n],k)=>{const ex=134+k*29,pn=k<4?cl((s.lp-100)/900,0,1):cl((s.hp-1000)/3000,0,1),rf=cl(k<4?s.lp/350:s.hp/800,.05,1),ex2=(x=>{const am=k<4?cl(1-Math.abs(s.lp-800)/120,0,1):cl(1-Math.abs(s.hp-2600)/400,0,1),T=(carFire?CTR.hit:HTR.hit)+4;return x<T?x+(T-x)*am:x})(Math.min(k>=4?(carFire?CTR.x+CTR.s*120:HTR.x+HTR.s*130):455,ex+(((s.rch||[])[k]||322+k*18)-ex)*(.9+.2*pn)*(.12+.88*rf))),hitL=ex2>=(carFire?CTR.hit:HTR.hit),ey=hitL?wy+(1-rf)*(139-wy):139,cy=(4*Math.min(Math.min(123.2,wy)-6-.03*(ex2-ex)-4*(pn-.5)+(1-rf)*(118-Math.min(123.2,wy)),Math.min(123.2,ey)-2)-123.2-ey)/2;if(o){const hf=!(k==s.tfd&&s.tf)&&!(s.bt.on&&k==s.bt.d);if(hf)g+=FF(ex,1);if(k==s.tfd&&s.tf)g+="<path d='M58 135V148Q58 156 48 156H30Q20 156 20 148V139' stroke='#d3262f' fill='none' stroke-width='1'/><circle cx='20' cy='138.6' r='.9' fill='#d3262f'/>";if(!(k==s.tfd&&s.tf)&&!(s.bt&&s.bt.on&&k==s.bt.d)){/* Round 59: delivery hoses leave the truck at about 0.3 x truck height for LPDs (y 129, k 0-3) and 0.6 x truck height for hose reels (y 118.4, k 4-5); the HP outlet is unchanged. */const hp=`<path d='M58 ${k<4?129+k*.6:k<6?118.4+(k-4)*.6:120+k*2}Q${(58+ex)/2} ${hf?148:156} ${hf?ex-13.2:ex} ${hf?129.4:140}' stroke='#d3262f' fill='none' stroke-width='${k<4?1:1}'/>`;if((MIR?[2,3,5]:[0,1,4,6]).includes(k))hb.push(hp);else g+=hp}g+=uT(`<text x='${k==s.tfd&&s.tf?34:ex}' y='${k==s.tfd&&s.tf?170:152}' fill='#cfd6e4' font-size='8' text-anchor='middle'>${n}</text>`);if(f>1&&((k<2&&s.fAL)||(k>3&&k<6&&s.fAH)))g+=`<path class='snow' d='M${ex+14} 129.2Q${((ex+14+ex2)/2).toFixed(1)} ${(cy+6).toFixed(1)} ${ex2.toFixed(1)} ${(ey+6).toFixed(1)}' stroke='#fff' fill='none' stroke-width='3'/><path class='snow' d='M${ex+14} 117.2Q${((ex+14+ex2)/2).toFixed(1)} ${(cy-6).toFixed(1)} ${ex2.toFixed(1)} ${(ey-6).toFixed(1)}' stroke='#fff' fill='none' stroke-width='3' style='animation-delay:-.7s'/>`;if(f>1&&!(k==s.tfd&&s.tf)&&!(s.bt&&s.bt.on&&k==s.bt.d))NSS.imp.push([ex2,ey,Math.min(1,f/400)]);if(f>1&&!(k==s.tfd&&s.tf)&&!(s.bt&&s.bt.on&&k==s.bt.d)){if(hitL)NSS.hw+=f;g+=wStream(ex+14,123.2,(ex+14+ex2)/2,cy,ex2,ey,Math.min(9,5.5*Math.pow(1.1,(f-470)/100)),tn,hitL)}}});
+[[s.dl[0],s.f[0],'#ddd','L1'],[s.dl[1],s.f[1],'#ddd','L2'],[s.dl[2],s.f[2],'#ddd','L3'],[s.dl[3],s.f[3],'#ddd','L4'],[s.reel[0],s.f[4],'#e04050','N/S HR'],[s.reel[1],s.f[5],'#e04050','O/S HR'],[s.hd,s.f[7],'#e04050','HPO']].forEach(([o,f,c,n],k)=>{const ex=134+k*29,pn=k<4?cl((s.lp-100)/900,0,1):cl((s.hp-1000)/3000,0,1),rf=cl(k<4?s.lp/350:s.hp/800,.05,1),ex2=(x=>{const am=k<4?cl(1-Math.abs(s.lp-800)/120,0,1):cl(1-Math.abs(s.hp-2600)/400,0,1),T=(carFire?CTR.hit:HTR.hit)+4;return x<T?x+(T-x)*am:x})(Math.min(k>=4?(carFire?CTR.x+CTR.s*120:HTR.x+HTR.s*130):455,ex+(((s.rch||[])[k]||322+k*18)-ex)*(.9+.2*pn)*(.12+.88*rf))),hitL=ex2>=(carFire?CTR.hit:HTR.hit),ey=hitL?wy+(1-rf)*(139-wy):139,cy=(4*Math.min(Math.min(123.2,wy)-6-.03*(ex2-ex)-4*(pn-.5)+(1-rf)*(118-Math.min(123.2,wy)),Math.min(123.2,ey)-2)-123.2-ey)/2;if(k==2&&s.tm&&s.tm.mon){g+=gMon(ex,o&&f>1?f:0,tn);return}if(o){const hf=!(k==s.tfd&&s.tf)&&!(s.bt.on&&k==s.bt.d);if(hf)g+=FF(ex,1);if(k==s.tfd&&s.tf)g+="<path d='M58 135V148Q58 156 48 156H30Q20 156 20 148V139' stroke='#d3262f' fill='none' stroke-width='1'/><circle cx='20' cy='138.6' r='.9' fill='#d3262f'/>";if(!(k==s.tfd&&s.tf)&&!(s.bt&&s.bt.on&&k==s.bt.d)){/* Round 59: delivery hoses leave the truck at about 0.3 x truck height for LPDs (y 129, k 0-3) and 0.6 x truck height for hose reels (y 118.4, k 4-5); the HP outlet is unchanged. */const hp=`<path d='M58 ${k<4?129+k*.6:k<6?118.4+(k-4)*.6:120+k*2}Q${(58+ex)/2} ${hf?148:156} ${hf?ex-13.2:ex} ${hf?129.4:140}' stroke='#d3262f' fill='none' stroke-width='${k<4?1:1}'/>`;if((MIR?[2,3,5]:[0,1,4,6]).includes(k))hb.push(hp);else g+=hp}g+=uT(`<text x='${k==s.tfd&&s.tf?34:ex}' y='${k==s.tfd&&s.tf?170:152}' fill='#cfd6e4' font-size='8' text-anchor='middle'>${n}</text>`);if(f>1&&((k<2&&s.fAL)||(k>3&&k<6&&s.fAH)))g+=`<path class='snow' d='M${ex+14} 129.2Q${((ex+14+ex2)/2).toFixed(1)} ${(cy+6).toFixed(1)} ${ex2.toFixed(1)} ${(ey+6).toFixed(1)}' stroke='#fff' fill='none' stroke-width='3'/><path class='snow' d='M${ex+14} 117.2Q${((ex+14+ex2)/2).toFixed(1)} ${(cy-6).toFixed(1)} ${ex2.toFixed(1)} ${(ey-6).toFixed(1)}' stroke='#fff' fill='none' stroke-width='3' style='animation-delay:-.7s'/>`;if(f>1&&!(k==s.tfd&&s.tf)&&!(s.bt&&s.bt.on&&k==s.bt.d))NSS.imp.push([ex2,ey,Math.min(1,f/400)]);if(f>1&&!(k==s.tfd&&s.tf)&&!(s.bt&&s.bt.on&&k==s.bt.d)){if(hitL)NSS.hw+=f;g+=wStream(ex+14,123.2,(ex+14+ex2)/2,cy,ex2,ey,Math.min(9,5.5*Math.pow(1.1,(f-470)/100)),tn,hitL)}}});
 if(s.bt&&s.bt.on){const ex=134+s.bt.d*29,R=s.btR>1,BTH=/* Round 59: B-type drive hose starts at the LPD height (0.3 x truck height) */`<path d='M58 ${129+s.bt.d*.6}Q${(58+ex)/2} 150 ${ex-1.1} 130.8' stroke='#d3262f' fill='none' stroke-width='1'/>`;if(MIR)hb.push(BTH);g+=`<ellipse cx='${ex}' cy='148' rx='26' ry='7' fill='#2f7fc0' opacity='.85'/><ellipse cx='${ex}' cy='148' rx='19' ry='4.5' fill='none' stroke='#a9d8f5' stroke-width='1' opacity='.7'/>${MIR?'':BTH}${BTA(ex)}${s.bt.r=='tank'?`<path d='M${ex+.8} 130.6C${ex+.8} 122 ${ex+8} 122 ${ex+8} 136V162Q${ex+8} 166 ${ex+2} 166H30Q20 166 20 150V139' stroke='#d3262f' fill='none' stroke-width='1'/><circle cx='20' cy='138.6' r='.9' fill='#d3262f'/>`:`<path d='M${ex+3.2} 134C${ex+13} 134 ${ex+23} 142 ${ex+26} 157' stroke='#d3262f' fill='none' stroke-width='1'/><g transform='translate(${ex+68} 160.2)'><ellipse rx='6.2' ry='2.3' fill='#15181c' stroke='#6b727c' stroke-width='.5'/><ellipse rx='5' ry='1.7' fill='#050608'/><path d='M-4 -.6H4M-4 .6H4M-2.4 -1.5V1.5M0 -1.7V1.7M2.4 -1.5V1.5' stroke='#4b5057' stroke-width='.35'/></g>`+(R?`<path class='jet' d='M${ex+26} 157q8 -10 18 1' stroke='#4aa3ff' fill='none' stroke-width='1.8'/><path class='jet' d='M${ex+26} 157q10 -7 21 1.4' stroke='#8cc8ff' fill='none' stroke-width='1.2'/><path class='jet' d='M${ex+26} 157q5 -12 13 1' stroke='#4aa3ff' fill='none' stroke-width='1' opacity='.8'/><ellipse cx='${ex+52}' cy='159.3' rx='11' ry='1.1' fill='#4aa3ff' opacity='.35'/><path class='jet' d='M${ex+44} 158.4Q${ex+54} 159.4 ${ex+62} 160.2' stroke='#4aa3ff' fill='none' stroke-width='1.5'/>`:'')}`}if(s.f[6]>1){
 /* Round 51: ballistic monitor stream. Leaves the nozzle exactly along the barrel axis (3D elevation el, swing az) and follows a true parabola;
  V = v^2/g (scene units) rises with LP pressure and monitor flow and falls with fog, so more pressure/flow = longer, flatter, fuller. Not clamped to the scene: a stream aimed high leaves the top/right edge and lands out of view. Visuals only - flows and pressures untouched. */
@@ -1233,7 +1234,7 @@ $('#vol').oninput=e=>{snd=+e.target.value/100;$('#volt').textContent=e.target.va
  * @param {number} i - 0 to 3 LPD, 7 high pressure outlet. v - opening 0 to 1.
  * Side effects: S.dl or S.hd, records it, flags autocombo if opened in Auto on HP.
  */
-function setDl(i,v){if(i==7){const w=S.hd;if(!w&&v>0&&!S.lock[0]){lkN(0,'opening the high pressure outlet');return}S.hd=v;if((w>0)!=(v>0))rec('High pressure outlet '+(v>0?'open':'closed'));return}const was=S.dl[i];if(!was&&v>0&&!S.lock[i>1?1:0]){lkN(i>1?1:0,'opening a low pressure delivery');return}S.dl[i]=v;if(was==0&&v>0&&S.mode=='auto'&&S.stage=='HP')flag('autocombo');if((was>0)!=(v>0))rec('LPD '+(i+1)+(v>0?' open':' closed'))}
+function setDl(i,v){if(i==7){const w=S.hd;if(!w&&v>0&&!S.lock[0]){lkN(0,'opening the high pressure outlet');return}S.hd=v;if((w>0)!=(v>0))rec('High pressure outlet '+(v>0?'open':'closed'));return}const was=S.dl[i];if(!was&&v>0&&brstStop(i))return;if(!was&&v>0&&!S.lock[i>1?1:0]){lkN(i>1?1:0,'opening a low pressure delivery');return}S.dl[i]=v;if(was==0&&v>0&&S.mode=='auto'&&S.stage=='HP')flag('autocombo');if((was>0)!=(v>0))rec('LPD '+(i+1)+(v>0?' open':' closed'))}
 // dsl(): turns the valve lever to follow the pointer
 const dsl=e=>{const i=S.dragD,sv=document.querySelector("[data-t='"+i+"']");if(!sv)return;const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)*70/r.width,py=(e.clientY-r.top)*90/r.height,th=cl(Math.atan2(-(px-35),py-41)*180/Math.PI,0,90);setDl(i,th>86?0:Math.round((1-th/90)*100)/100)};
 /**
@@ -1388,7 +1389,7 @@ SCN={7:{n:'School fire',sup:2000,q:[
 ['shut','R0',P+'water off the N/S hose reel.'],
 ['ask2','R1','FF on the O/S hose reel: Water off, thanks.'],['surge'],
 ['on','L3',P+'water on LPD 4 – internal attack, Sector 2.'],
-['reloc','',"Crew: We're relocating – water off."],
+['reloc','',"Crew: We're relocating – water off. Not sure which delivery we are, but we've shut off water at the nozzle. Hope you can work it out."],
 ['on','R1',P+'I need water on the O/S hose reel quickly to cool the truck – low pressure is fine.','lp'],['end']]},
 9:{n:'Boarding house fire',sup:1850,q:[
 ['on','L0',P+'we are on pressure fed – water on LPD 1, front door.'],
@@ -1399,17 +1400,17 @@ SCN={7:{n:'School fire',sup:2000,q:[
 ['still','L1',P+'water off LPD 2.'],
 ['shut','R1',P+'search complete – water off the O/S hose reel.'],['auto'],
 ['on','R0',P+'water on the N/S hose reel for washing down equipment – low pressure is fine.','lp'],
-['reloc','',"Crew: We're relocating – water off."],['end']]}};
+['reloc','',"Crew: We're relocating – water off. Not sure which delivery we are, but we've shut off water at the nozzle. Hope you can work it out."],['end']]}};
 for(const k in SCN)TMN[k-1]=SCN[k].n;
 F.lphigh=['LPD opened with low pressure too high','With hose reels on high pressure, check the LP gauge before opening an LPD. Go to Manual and reduce RPM to a safe LPD pressure first.'];
 F.noconf=['Delivery shut without confirming with the crew','Use Confirm with crews before shutting a delivery that is still flowing.'];
 const MONMSG='An external, uncrewed monitor can be run gated at the pump, so every other crew keeps a safe delivery.';
-function scInit(s,n){const c=SCN[n],tm=s.tm;Object.assign(tm,{sc:c,q:c.q.slice(),sp:c.sup,cap:{},req:{},gap:.25,el:0,nc:0,prev:{}});if(c.hr)s.lfs[4]=s.lfs[5]=c.hr;$('#tmdc').style.display='inline-block'}
+function scInit(s,n){const c=SCN[n],tm=s.tm;Object.assign(tm,{sc:c,q:c.q.slice(),sp:c.sup,cap:{},req:{},gap:.25,el:0,nc:0,prev:{}});if(c.hr)s.lfs[4]=s.lfs[5]=c.hr;tm.bld={7:'school-block',8:'factory',9:'boarding-house'}[n];s.fire=.12;s.fT=0;$('#tmdc').style.display='inline-block'}
 const scOpen=(s,i)=>i[0]=='L'?s.dl[+i[1]]>0:!!s.reel[+i[1]];
 function scSay(t){tmMsg(t);if(!/^(OIC|Crew|FF)/.test(t))oicShow(t,0)}
 function scAsk(t,a){tmMsg(t);oicShow(t,0);let b=$('#scb');if(!b){b=document.createElement('div');b.id='scb';$('#oic').appendChild(b)}b.innerHTML='';$('#oicok').style.display='none';a.forEach(([l,f])=>{const x=document.createElement('button');x.className='t';x.textContent=l;x.onclick=()=>{b.innerHTML='';$('#oicok').style.display='';$('#oic').style.display='none';rec('Answered: '+l);f()};b.appendChild(x)})}
 function scNext(tm,ok){const c=tm.cur;if(c.txt)(ok?tm.res:tm.miss=tm.miss||[]).push({t:c.txt,s:Math.round(tm.el)});if(!ok&&c.txt)tm.notes.push('Not achieved: '+c.txt);tm.cur=null;tm.i++;tm.gap=6}
-function scStep(s,d){const tm=s.tm,c=tm.cur,sup=tm.sp,out=tsum(s);s.frate=sup/(s.nf||1);
+function scStep(s,d){const tm=s.tm,c=tm.cur;/* Round 70: one feeder gives the scripted rate less 5%, two give all of it */if(s.nf>2)s.nf=2;const sup=tm.av=tm.sp/(s.nf>1?1:1.05),out=tsum(s);s.frate=sup/(s.nf||1);
 if(tm.sbT>0){tm.sbT-=d;if(tm.sbT<=0)oicShow(tm.sbMsg,1)}
 /* a crew asked to dial down keeps that setting as its maximum */
 s.rq.forEach((q,i)=>{if(q&&q.to<s.lfs[i])tm.req[i]=q.to});for(const i in tm.req)if(s.lfs[i]==tm.req[i])tm.cap[i]=tm.req[i];
@@ -1426,7 +1427,7 @@ else if(c.k=='still'){if(c.closed)scNext(tm,0);else if(c.t>30)scNext(tm,1)}
 else if(c.k=='surge'){c.w+=d;
 /* raise real nozzle settings one step at a time until flow out is 150 to 300 L/min over the supply */
 if(!c.set&&c.w>=1){c.w=0;if(out>sup+150)c.set=1;else{let best=null;for(let i=0;i<6;i++){if(!(s.f[i]>10)||(tm.mon&&i==2))continue;const nx=(i<4?SETS:HRS).find(v=>v>s.lfs[i]);if(!nx||nx>(tm.cap[i]??9999))continue;const e=Math.abs(out+s.f[i]*(nx/s.lfs[i]-1)-sup-215);if(!best||e<best.e)best={i,nx,e}}
-if(best)s.lfs[best.i]=best.nx;else{c.set=1;if(tm.sc.aerial)tm.sp=cl(Math.round((out-215)/50)*50,1000,2300)}}}
+if(best)s.lfs[best.i]=best.nx;else{c.set=1;if(tm.sc.aerial)tm.sp=cl(Math.round((out-215)*(s.nf>1?1:1.05)),1000,2300)}}}
 if(c.set){const ok=out<=sup+25&&c.keep.every(i=>flw(s,i));c.hold=ok?c.hold+d:0;if(c.hold>=5)scNext(tm,1);else if(c.t>90)scNext(tm,0)}}}
 function scIssue(s){const tm=s.tm,st=tm.q[tm.i];if(!st||st[0]=='end'){tm.i=tm.q.length-1;$('#tmdc').style.display='none';tmEnd(tm);return}
 let[k,id,txt,opt]=st;const flowing=IDS.slice(0,6).filter(i=>flw(s,i));
@@ -1435,8 +1436,8 @@ if(['shut','reloc','ask2'].includes(k))tm.nc=0;
 const c=tm.cur={k,id,txt:txt||'',opt,t:0,ts:s.t,p0:s.hp,w:0,hold:0,keep:flowing,many:flowing.length>1};tm.el=0;
 if(k=='on'){id.split(' ').forEach(i=>s.nz[ix(i)]=1)}
 if(k=='surge'){tm.nc=1;return}
-if(k=='ask'){scAsk(txt,[['Yes',()=>{tmMsg('OIC: Copy.');s.nz[ix(id)]=1;c.k='on'}],['No',()=>{tm.notes.push('Answered No with '+Math.round(tm.sp-tsum(s))+' L/min spare. '+MONMSG);tmMsg('OIC: Copy.');scNext(tm,1)}]]);return}
-if(k=='spare'){tm.sp=Math.round((tsum(s)+500)/50)*50;const ans=v=>()=>{tm.notes.push('Spare water: you said '+(v?'about '+v:'nothing')+'; about 500 L/min was spare.');scNext(tm,1);if(v){tm.mon=1;s.lfs[2]=405;tm.q.splice(tm.i,0,['on','L2',"OIC: We're setting up a ground monitor – water on LPD 3."])}else{tm.notes.push(MONMSG);tm.q.splice(tm.i,0,['on','L2','OIC: Copy. Give me LPD 3 to support the cut-off crews instead.'])}};scAsk(txt,[['Nothing spare',ans(0)],['About 250',ans(250)],['About 500',ans(500)],['About 1,000',ans(1000)]]);return}
+if(k=='ask'){scAsk(txt,[['Yes',()=>{tmMsg('OIC: Copy.');s.nz[ix(id)]=1;c.k='on'}],['No',()=>{tm.notes.push('Answered No with '+Math.round(tm.av-tsum(s))+' L/min spare. '+MONMSG);tmMsg('OIC: Copy.');scNext(tm,1)}]]);return}
+if(k=='spare'){tm.sp=Math.round((tsum(s)+500)*(s.nf>1?1:1.05));const ans=v=>()=>{tm.notes.push('Spare water: you said '+(v?'about '+v:'nothing')+'; about 500 L/min was spare.');scNext(tm,1);if(v){tm.mon=1;s.lfs[2]=405;tm.q.splice(tm.i,0,['on','L2',"OIC: We're setting up a ground monitor – water on LPD 3."])}else{tm.notes.push(MONMSG);tm.q.splice(tm.i,0,['on','L2','OIC: Copy. Give me LPD 3 to support the cut-off crews instead.'])}};scAsk(txt,[['Nothing spare',ans(0)],['About 250',ans(250)],['About 500',ans(500)],['About 1,000',ans(1000)]]);return}
 if(txt){if(tm.i==0)tmMsg(txt,1);else scSay(txt)}}
 const scDc=$('#tmdc').onclick;$('#tmdc').onclick=()=>{const tm=S.tm;if(!tm||!tm.sc||tm.done)return scDc();rec('Confirm with crews');const c=tm.cur;if(!c||!c.id)return;const i=ix(c.id);if(tm.nc||c.k=='still'){scSay(UC);return}if(!S.nz[i])scSay('Crew: Nozzle is shut.');else if(Math.random()<.65){S.nz[i]=0;scSay('Crew: Nozzle shut now.')}else scSay(UC)};
 /* crews may decline or ignore dial requests; out of contact they never answer */
@@ -1444,6 +1445,760 @@ const scReq=reqS;reqS=(i,dir)=>{if(S.tm&&S.tm.sc&&S.tm.nc){scSay(UC);return}scRe
 /* the three scenarios are listed under Pressure fed only */
 const scOpts=(sel,list)=>{const v=$(sel).value;$(list).innerHTML=v=='tk'?'<option value="6">1 Car fire – hose reel from the cab</option>':TMO+(v=='pf'?Object.keys(SCN).map(k=>'<option value="'+k+'">'+SCN[k].n+'</option>').join(''):'')};
 $('#tms').onchange=()=>scOpts('#tms','#tmn');$('#tqs').onchange=()=>scOpts('#tqs','#tqn');scOpts('#tms','#tmn');scOpts('#tqs','#tqn');
+/* Round 70: burst hose, SmartFOAM pump speed bar, ground monitor */
+function burstSay(i){const m='Too much pressure on that hose – it\'s exploded. Let\'s replace it and get water back on ASAP';log('bad','OIC: '+m);oicShow('OIC: '+m,0);if(S.tm){if(S.tm.prev)S.tm.prev['L'+i]=false;S.tm.notes.push('CRITICAL SAFETY FAILURE: LPD '+(i+1)+' burst from over-pressure.')}}
+function brstStop(i){if(!(S.brst&&S.brst[i]))return false;if(S.lp>850){mbox('Reduce the pressure before replacing the burst hose.');return true}S.brst[i]=0;return false}
+/* bar target: concentrate demand against the 18.9 L/min pump; prime, cavitation and flush override it */
+function sfTarget(s){const lw=s.f[0]+s.f[1]+s.f[6],hw=s.f[4]+s.f[5],on=s.foamOn&&(s.fLP||s.fHP),lp=on&&s.fLP&&lw>50?lw*s.fpL/100:0,hp=on&&s.fHP&&s.hp<2700&&!(s.hfW>0)&&hw>20?hw*s.fpH/100:0,pc=(lp+hp)/18.9*100;if(s.sfPr>0)return[100,0];if(lp+hp>0&&s.ftank<=.05)return[97.5+2.5*Math.sin(performance.now()/35),0];if(!on&&s.fres>0&&lw+hw>1)return[40,0];return[Math.min(100,pc),pc>100]}
+function sfBar(s){const over=sfTarget(s)[1];return'<div style="margin:3px 6px;font-size:8px;color:#a1a1aa">Pump Speed Bar Graph<div style="height:8px;border:1px solid #52525b"><div id="sfbf" style="height:100%;width:'+(s.sfB||0)+'%;background:'+(over?'#f87171':'#22d3ee')+'"></div></div>'+(over?'<b style="color:#f87171">OVER-DEMAND / UNDER-PROPORTIONING</b>':'')+'</div>'}
+setInterval(()=>{const s=S;if(!s)return;s.sfB=(s.sfB||0)+(sfTarget(s)[0]-(s.sfB||0))*.32;const e=$('#sfbf');if(e)e.style.width=s.sfB+'%'},50);
+/* side view drawn for the O/S; the scene mirrors it for the N/S. Hose lies flat on the ground from the truck. */
+const MONART='<ellipse cx="-10" cy="0" rx="155" ry="10" fill="#000" opacity=".4"/><path d="M-42-38L-82 2" stroke="#49515a" stroke-width="11" stroke-linecap="round"/><path d="M56-16L94-10Q106-7 102-1H66L52-7Z" fill="#232022"/><rect x="-152" y="-67" width="20" height="38" rx="3" fill="#9aa4af"/><rect x="-132" y="-63" width="24" height="30" fill="#1d2228"/><path d="M-108-64L-92-66-88-73H-10L-4-67C10-62 22-49 36-48C46-48 52-56 61-60L76-48 66-24C54-22 42-24 24-23C4-22-4-25-18-25H-86L-92-29-108-31Z" fill="#1e55a1"/><rect x="-86" y="-77" width="74" height="6" rx="2" fill="#4a86d0"/><g transform="translate(68 -40) rotate(-31)" fill="#242a32"><rect x="-6" y="-17" width="48" height="34" rx="3"/><rect x="42" y="-16" width="20" height="32" fill="#dbe2ea"/><rect x="44" y="-16" width="4" height="32" fill="#b8252c"/><rect x="62" y="-17" width="10" height="34"/><rect x="69" y="-27" width="13" height="54" rx="5"/><rect x="81" y="-21" width="26" height="42" rx="3" fill="#14181d"/></g><path d="M-38-42L-95-99" stroke="#1e242b" stroke-width="21" stroke-linecap="round"/><circle cx="-38" cy="-42" r="15" fill="#2b323b"/><circle cx="-38" cy="-42" r="3" fill="#c9d2dc"/><circle cx="-62" cy="-66" r="7" fill="#9ea8b3"/>';
+function gMon(x,wet,tn){const x0=x+13.6,y0=132.9;return'<path d="M58 130Q64 141 76 141H'+(x-12.5)+'Q'+(x-12)+' 137 '+(x-12)+' 137" stroke="#d3262f" fill="none" stroke-width="1.3"/><g transform="translate('+x+' 141) scale(.085)">'+MONART+'</g>'+(wet?monWater(x0,y0,wet,tn):'')+'<text x="'+x+'" y="152" fill="#cfd6e4" font-size="8" text-anchor="middle">Monitor</text>'}
+/* Round 71: scripted scenario buildings (from the supplied building assets). Flames are the sim's own particles. */
+const BLD=(()=>{
+const WIDTH = 480;
+const HEIGHT = 216;
+
+const scenes = [
+  {
+    id: "school-block",
+    name: "School block",
+    category: "Education",
+    description: "A weatherboard classroom wing with a corrugated iron roof and a covered entry.",
+  },
+  {
+    id: "boarding-house",
+    name: "Boarding house",
+    category: "Residential",
+    description: "A two-storey timber villa with sash windows, tall brick chimneys and a front veranda.",
+  },
+  {
+    id: "factory",
+    name: "Factory",
+    category: "Industrial",
+    description: "A corrugated iron wool factory with a sawtooth roof, steel windows and a brick stack.",
+  },
+];
+
+const glyphs = {
+  A: [2, 5, 7, 5, 5], B: [6, 5, 6, 5, 6], C: [3, 4, 4, 4, 3], D: [6, 5, 5, 5, 6],
+  E: [7, 4, 6, 4, 7], F: [7, 4, 6, 4, 4], G: [3, 4, 5, 5, 3], H: [5, 5, 7, 5, 5],
+  I: [7, 2, 2, 2, 7], J: [1, 1, 1, 5, 2], K: [5, 5, 6, 5, 5], L: [4, 4, 4, 4, 7],
+  M: [5, 7, 7, 5, 5], N: [5, 7, 7, 7, 5], O: [2, 5, 5, 5, 2], P: [6, 5, 6, 4, 4],
+  Q: [2, 5, 5, 7, 3], R: [6, 5, 6, 5, 5], S: [3, 4, 2, 1, 6], T: [7, 2, 2, 2, 2],
+  U: [5, 5, 5, 5, 7], V: [5, 5, 5, 5, 2], W: [5, 5, 7, 7, 5], X: [5, 5, 2, 5, 5],
+  Y: [5, 5, 2, 2, 2], Z: [7, 1, 2, 4, 7], 1: [2, 6, 2, 2, 7], 2: [6, 1, 2, 4, 7],
+};
+
+function noise(seed) {
+  let n = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b);
+  n = Math.imul(n ^ (n >>> 13), 0xc2b2ae35);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function box(g, x, y, w, h, color) {
+  g.fillStyle = color;
+  g.fillRect(Math.floor(x), Math.floor(y), w, h);
+}
+
+function line(g, x, y, endX, endY, color, thickness = 1) {
+  const dx = Math.abs(endX - x), dy = -Math.abs(endY - y);
+  const sx = x < endX ? 1 : -1, sy = y < endY ? 1 : -1;
+  let e = dx + dy;
+  g.fillStyle = color;
+  while (true) {
+    g.fillRect(x, y, thickness, thickness);
+    if (x === endX && y === endY) break;
+    const step = 2 * e;
+    if (step >= dy) { e += dy; x += sx; }
+    if (step <= dx) { e += dx; y += sy; }
+  }
+}
+
+function path(g, points) {
+  g.beginPath();
+  points.forEach(([x, y], i) => i === 0 ? g.moveTo(x, y) : g.lineTo(x, y));
+  g.closePath();
+}
+
+function polygon(g, points, color) {
+  const ys = points.map((p) => p[1]);
+  g.fillStyle = color;
+  for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
+    const cross = [];
+    points.forEach(([x, py], i) => {
+      const [nx, ny] = points[(i + 1) % points.length];
+      if ((py <= y && ny > y) || (ny <= y && py > y)) cross.push(x + (y - py) * (nx - x) / (ny - py));
+    });
+    cross.sort((a, b) => a - b);
+    for (let i = 0; i < cross.length; i += 2) {
+      g.fillRect(Math.floor(cross[i]), y, Math.ceil(cross[i + 1] - cross[i]), 1);
+    }
+  }
+}
+
+function gradient(g, x, y, endX, endY, colors) {
+  const fill = g.createLinearGradient(x, y, endX, endY);
+  colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color));
+  return fill;
+}
+
+function glow(g, x, y, radius, color) {
+  const fill = g.createRadialGradient(x, y, 0, x, y, radius);
+  fill.addColorStop(0, color);
+  fill.addColorStop(1, "rgba(210, 82, 27, 0)");
+  box(g, x - radius, y - radius, radius * 2, radius * 2, fill);
+}
+
+function grit(g, x, y, w, h, seed, amount, colors, long = 3) {
+  for (let i = 0; i < amount; i++) {
+    const n = seed + i * 23;
+    box(g, x + noise(n) * w, y + noise(n + 1) * h, 1 + Math.floor(noise(n + 2) * long), 1,
+      colors[Math.floor(noise(n + 3) * colors.length)]);
+  }
+}
+
+function letters(g, text, centerX, y, color) { return;
+  const x = Math.round(centerX - (text.length * 4 - 1) / 2);
+  for (let i = 0; i < text.length; i++) {
+    glyphs[text[i]]?.forEach((bits, row) => {
+      for (let col = 0; col < 3; col++) {
+        if (bits & (4 >> col)) box(g, x + i * 4 + col, y + row, 1, 1, color);
+      }
+    });
+  }
+}
+
+function plaque(g, x, y, w, label, paint = "#393c37", ink = "#e0c9a2") {
+  box(g, x - 1, y - 1, w + 2, 12, "#2b2624");
+  box(g, x, y, w, 10, paint);
+  box(g, x, y, w, 1, "#918674");
+  box(g, x + 2, y + 4, 1, 1, "#99856e");
+  box(g, x + w - 3, y + 4, 1, 1, "#99856e");
+  letters(g, label, x + w / 2, y + 3, ink);
+}
+
+function flax(g, x, y, spread, seed) {
+  for (let i = 0; i < 16; i++) {
+    const t = noise(seed + i * 5);
+    const end = x + Math.round((t - 0.5) * spread * 2);
+    const up = y - 3 - Math.round(noise(seed + i * 5 + 1) * spread * 0.75);
+    const color = ["#252d2a", "#303733", "#3b3f35", "#1d2526"][i % 4];
+    const mid = Math.round(x + (end - x) * 0.54);
+    line(g, x + (i % 5) - 2, y, mid, up + 5, color, 2);
+    line(g, mid, up + 5, end, up, color);
+  }
+}
+
+function cabbageTree(g, x, y, h) {
+  const top = y - h;
+  line(g, x, y, x + 1, top + 9, "#262e2e", 3);
+  line(g, x + 2, y - 1, x + 3, top + 9, "#373a32");
+  const fronds = [[-8, 8, 13], [0, 0, 17], [8, 12, 12], [1, 15, 13]];
+  for (const [ox, oy, size] of fronds) {
+    const cx = x + ox + 2, cy = top + oy;
+    line(g, x + 2, cy + 12, cx, cy + 2, "#2d3530", 2);
+    for (let i = 0; i < 14; i++) {
+      const ex = cx + Math.round((noise(x + oy * 4 + i) - 0.5) * size * 2.5);
+      const ey = cy + Math.round((noise(x + oy * 7 + i) - 0.38) * size);
+      const midX = Math.round((cx + ex) / 2);
+      const midY = Math.min(cy - 2, ey - 1);
+      const color = ["#303831", "#424639", "#252f2d", "#353b32"][i % 4];
+      line(g, cx, cy + 3, midX, midY, color);
+      line(g, midX, midY, ex, ey, color);
+    }
+  }
+}
+
+function fence(g, x, endX, y, pitch) {
+  box(g, x, y + 5, endX - x, 2, "#3a3b36");
+  box(g, x, y + 12, endX - x, 2, "#303534");
+  for (let i = x + 2; i < endX; i += pitch) {
+    box(g, i, y + 2, 3, 17, "#393b34");
+    box(g, i + 1, y + 1, 1, 15, "#48463b");
+  }
+}
+
+function drawSite(g, index) {
+  box(g, 0, 0, WIDTH, HEIGHT, gradient(g, 0, 0, 0, 181, ["#10151e", "#151c26", "#242b32"]));
+  glow(g, 242, 132, 205, "rgba(99, 101, 108, 0.13)");
+  for (let y = 6; y < 157; y += 6) {
+    for (let x = 6; x < WIDTH; x += 6) {
+      const a = noise(x * 293 + y) * 0.045 + 0.016;
+      box(g, x, y, 1, 1, `rgba(159, 168, 183, ${a})`);
+    }
+  }
+  for (let i = 0; i < 109; i++) {
+    const n = 631 + i * 11 + index * 797;
+    const x = noise(n) * WIDTH, y = noise(n + 1) * 130;
+    const a = noise(n + 2) * 0.35 + 0.04;
+    box(g, x, y, 1, 1, `rgba(179, 186, 192, ${a})`);
+    if (i % 27 === 0) box(g, x - 1, y, 3, 1, "rgba(181, 186, 190, 0.14)");
+  }
+  polygon(g, [[0, 148], [25, 142], [53, 143], [83, 149], [119, 137], [168, 140], [210, 147],
+    [277, 149], [321, 143], [353, 132], [376, 133], [400, 142], [438, 139], [480, 151], [480, 184], [0, 184]], "#212a31");
+  polygon(g, [[0, 163], [35, 153], [61, 157], [96, 154], [126, 158], [192, 156], [247, 164],
+    [318, 157], [367, 158], [405, 152], [442, 151], [480, 161], [480, 184], [0, 184]], "#1d252b");
+  polygon(g, [[0, 174], [29, 169], [61, 171], [104, 173], [155, 170], [300, 170], [371, 173],
+    [418, 166], [447, 168], [480, 172], [480, 188], [0, 188]], "#272c2b");
+  grit(g, 0, 174, WIDTH, 12, 93, 280, ["#2e3330", "#323431", "#282a29", "#393930"], 6);
+
+  if (index !== 2) {
+    cabbageTree(g, index === 0 ? 38 : 59, 182, index === 0 ? 47 : 57);
+    fence(g, 0, 91, 163, 9);
+    fence(g, 394, 480, 165, 9);
+    flax(g, 65, 181, 17, 207);
+    flax(g, 428, 184, 21, 513);
+    flax(g, 453, 182, 13, 71);
+  } else {
+    fence(g, 0, 91, 161, 8);
+    fence(g, 403, 480, 163, 8);
+    for (let x = 3; x < 90; x += 6) line(g, x, 164, x + 12, 176, "#343b3a");
+    for (let x = 415; x < 477; x += 6) line(g, x, 165, x + 10, 178, "#343b3a");
+    box(g, 42, 137, 2, 46, "#3d4140");
+    box(g, 42, 137, 11, 2, "#454747");
+    box(g, 48, 139, 6, 2, "#77715a");
+  }
+
+  box(g, 0, 183, WIDTH, 33, gradient(g, 0, 183, 0, HEIGHT, ["#292b2b", "#1c2227", "#141b23"]));
+  box(g, 0, 185, WIDTH, 1, "#3c3b35");
+  box(g, 0, 187, WIDTH, 1, "#171c23");
+  grit(g, 0, 184, WIDTH, 31, 319, 730, ["rgba(121, 113, 102, .11)", "rgba(11, 17, 24, .43)",
+    "rgba(61, 68, 70, .21)"], 7);
+  for (let i = 0; i < 45; i++) {
+    const x = noise(i * 25 + 721) * 478;
+    box(g, x, 184 + (i % 4), 1 + (i % 8), 1, i % 2 ? "#464139" : "#262827");
+  }
+  if (index === 2) {
+    polygon(g, [[188, 177], [281, 177], [309, 206], [164, 206]], "#33322e");
+    line(g, 194, 182, 174, 204, "#554937");
+    line(g, 275, 182, 296, 204, "#554937");
+  } else {
+    polygon(g, [[214, 176], [271, 176], [283, 195], [201, 195]], "#363531");
+    box(g, 208, 186, 68, 1, "#4c4238");
+    box(g, 204, 192, 75, 1, "#433e34");
+  }
+}
+
+function weatherboards(g, x, y, w, h, colors, seed) {
+  box(g, x, y, w, h, gradient(g, x, y, x + w, y, colors));
+  for (let i = 0; i < h; i += 4) {
+    box(g, x, y + i, w, 1, "rgba(25, 23, 24, .46)");
+    if (i + 1 < h) box(g, x, y + i + 1, w, 1, "rgba(246, 210, 160, .14)");
+  }
+  grit(g, x, y, w - 4, h, seed, Math.ceil(w * h / 31), ["rgba(233, 205, 170, .10)", "rgba(29, 24, 25, .18)"], 5);
+  box(g, x, y, 2, h, "rgba(29, 24, 25, .48)");
+  box(g, x + w - 3, y, 1, h, "rgba(247, 203, 146, .22)");
+}
+
+function corrugated(g, points, colors, spacing = 3, seed = 21) {
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  polygon(g, points, gradient(g, x, y, x, y + h, colors));
+  g.save();
+  path(g, points);
+  g.clip();
+  for (let col = x; col <= x + w; col += spacing) {
+    box(g, col, y, 1, h, "rgba(11, 15, 19, .32)");
+    box(g, col + 1, y, 1, h, "rgba(222, 188, 160, .13)");
+    if (noise(col + seed) > 0.66) box(g, col + 2, y, 1, h, "rgba(17, 19, 21, .24)");
+  }
+  for (let row = y + 11; row < y + h; row += 13) box(g, x, row, w, 1, "rgba(19, 16, 18, .24)");
+  grit(g, x, y, w, h, seed, Math.ceil(w * h / 27), ["rgba(205, 152, 117, .11)", "rgba(18, 14, 20, .24)"], 2);
+  g.restore();
+}
+
+function brick(g, x, y, w, h) {
+  box(g, x, y, w, h, gradient(g, x, y, x + w, y, ["#433130", "#785041", "#4a3430"]));
+  for (let row = 0; row < h; row += 4) {
+    box(g, x, y + row, w, 1, "#413230");
+    for (let col = row % 8 ? 2 : 5; col < w - 1; col += 6) {
+      box(g, x + col, y + row, 1, 3, "#4a3933");
+      box(g, x + col + 1, y + row + 1, 3, 1, "rgba(224, 152, 107, .11)");
+    }
+  }
+  box(g, x - 2, y - 2, w + 4, 3, "#594138");
+  box(g, x - 2, y - 2, w + 4, 1, "#896052");
+  box(g, x + 2, y - 3, w - 4, 1, "#211f23");
+}
+
+function sashBars(g, pane) {
+  const { x, y, w, h, cols, rows, steel, heat } = pane;
+  const trim = steel ? "#454645" : heat ? "#725043" : "#68695d";
+  for (let i = 1; i < cols; i++) {
+    const px = x + Math.round(i * w / cols) - 1;
+    box(g, px, y + 2, 2, h - 4, "#2f2928");
+    box(g, px + 1, y + 2, 1, h - 4, trim);
+  }
+  for (let i = 1; i < rows; i++) {
+    const py = y + Math.round(i * h / rows) - 1;
+    box(g, x + 2, py, w - 4, 2, "#2b2627");
+    box(g, x + 2, py, w - 4, 1, trim);
+  }
+}
+
+function sash(g, panes, x, y, w, h, { heat = 0, cols = 2, rows = 2, steel = false } = {}) {
+  const frame = steel ? "#787870" : "#b4a387";
+  box(g, x - 2, y - 2, w + 5, h + 5, "#35302c");
+  box(g, x, y, w, h, frame);
+  box(g, x, y, w, 1, steel ? "#a2a397" : "#cab79b");
+  box(g, x + w - 2, y + 1, 2, h - 2, "#5d5147");
+  box(g, x + 2, y + 2, w - 4, h - 4, gradient(g, x, y, x, y + h,
+    0 ? ["#251d1d", "#482822", "#a4512a"] : ["#242c32", "#343b3e", "#262d33"]));
+  if (!heat) {
+    box(g, x + 3, y + 3, w - 7, 2, "rgba(152, 171, 176, .15)");
+    line(g, x + 4, y + 5, x + 7, y + 10, "rgba(147, 158, 163, .22)");
+  }
+  if (!steel) {
+    box(g, x - 2, y + h - 1, w + 4, 2, "#ad9c83");
+    box(g, x - 3, y + h + 1, w + 6, 1, "#665649");
+  }
+  const pane = { x, y, w, h, heat, cols, rows, steel };
+  sashBars(g, pane);
+  if (heat) panes.push(pane);
+}
+
+function post(g, x, y, h, turned = false) {
+  box(g, x, y, 5, h, "#8e8c77");
+  box(g, x, y, 1, h, "#b6ac92");
+  box(g, x + 4, y, 1, h, "#594f46");
+  box(g, x - 1, y, 7, 3, "#a69b84");
+  box(g, x - 1, y + h - 4, 7, 4, "#777569");
+  if (turned) {
+    box(g, x - 1, y + 6, 7, 2, "#c1b294");
+    box(g, x + 1, y + 11, 2, 17, "#baad92");
+  }
+}
+
+function downpipe(g, x, y, height) {
+  box(g, x, y, 3, height, "#494843");
+  box(g, x, y, 1, height, "#848477");
+  box(g, x, y + height - 2, 5, 2, "#67655a");
+  box(g, x - 1, y + 12, 5, 1, "#a39b83");
+}
+
+function deck(g, x, y, w) {
+  box(g, x, y, w, 7, "#4c4239");
+  box(g, x, y, w, 2, "#82715e");
+  box(g, x - 2, y + 6, w + 4, 2, "#2d2b28");
+  box(g, x - 3, y + 8, w + 6, 2, "#171b20");
+  grit(g, x, y + 1, w, 5, x * 7, 58, ["#645749", "#4b4139"], 6);
+}
+
+function door(g, x, y, w, h, color) {
+  box(g, x - 2, y, w + 4, h + 1, "#302b29");
+  box(g, x, y, w, h, "#ab9c81");
+  box(g, x + 2, y + 2, w - 4, h - 2, color);
+  const panel = w / 2 - 5;
+  for (const px of [x + 4, x + w / 2 + 1]) {
+    box(g, px, y + 4, panel, h - 17, "#2a2f30");
+    box(g, px + 1, y + 5, panel - 2, 4, "#414541");
+    box(g, px, y + h - 10, panel, 7, "rgba(22, 22, 23, .28)");
+  }
+  box(g, x + w / 2 - 1, y + 2, 1, h - 2, "#2e2b27");
+  box(g, x + w / 2 - 4, y + h - 13, 2, 1, "#b4a27b");
+  box(g, x + w / 2 + 2, y + h - 13, 2, 1, "#b4a27b");
+}
+
+function scorched(g, x, y, w, seed) {
+  for (let i = 0; i < 14; i++) {
+    const dx = x + Math.floor((noise(seed + i * 17) - 0.5) * w);
+    box(g, dx, y - Math.round(noise(seed + i * 17 + 1) * 4), 3 + i % 4, 1 + i % 3,
+      ["#211b1c", "#30211f", "#422622"][i % 3]);
+  }
+}
+
+function school(g, panes) {
+  weatherboards(g, 67, 110, 348, 67, ["#665f50", "#a79978", "#8c775e", "#aa8b69", "#6d604f"], 317);
+  box(g, 69, 120, 344, 7, "rgba(42, 33, 30, .39)");
+  box(g, 190, 120, 100, 56, "rgba(27, 24, 24, .35)");
+  box(g, 67, 172, 348, 5, "#534a3f");
+  deck(g, 61, 176, 359);
+  brick(g, 111, 69, 15, 33);
+
+  const roof = [[55, 118], [99, 83], [383, 83], [426, 118]];
+  corrugated(g, roof, ["#8d5547", "#674238", "#422e2c"], 3, 459);
+  box(g, 99, 82, 285, 2, "#82584c");
+  line(g, 55, 118, 99, 83, "#9a7967");
+  line(g, 383, 83, 426, 118, "#866857");
+  box(g, 55, 117, 371, 2, "#9d8b70");
+  box(g, 55, 119, 373, 3, "#b2a086");
+  box(g, 59, 122, 365, 2, "#5c5148");
+
+  const gable = [[186, 121], [240, 73], [294, 121]];
+  polygon(g, gable, "#7e7864");
+  g.save(); path(g, gable); g.clip();
+  weatherboards(g, 185, 73, 110, 49, ["#79715e", "#a3997f", "#736754"], 825);
+  g.restore();
+  line(g, 184, 120, 240, 69, "#3c3331", 4);
+  line(g, 241, 69, 296, 120, "#3c3331", 4);
+  line(g, 185, 120, 241, 72, "#c2af90", 2);
+  line(g, 241, 72, 295, 120, "#a79578", 2);
+  line(g, 193, 117, 241, 76, "#e0c2a0");
+  line(g, 241, 76, 284, 114, "#756350");
+  box(g, 234, 87, 15, 9, "#564e43");
+  for (let i = 0; i < 3; i++) box(g, 235, 88 + i * 2, 13, 1, "#94866f");
+  plaque(g, 208, 104, 67, "KAURI BLOCK", "#3e4946", "#dbcfaf");
+
+  door(g, 218, 129, 46, 46, "#51625b");
+  box(g, 207, 172, 68, 2, "#9b8a71");
+  box(g, 205, 175, 72, 2, "#665849");
+  box(g, 203, 178, 76, 2, "#897865");
+  box(g, 191, 120, 98, 3, "#51493f");
+  box(g, 190, 123, 100, 2, "#b7a68a");
+  box(g, 197, 125, 86, 2, "#66594e");
+  post(g, 196, 125, 51);
+  post(g, 281, 125, 51);
+  downpipe(g, 72, 125, 49);
+  downpipe(g, 407, 125, 49);
+
+  sash(g, panes, 84, 133, 42, 32, { cols: 3 });
+  sash(g, panes, 139, 133, 44, 32, { cols: 3, heat: 0.94 });
+  sash(g, panes, 302, 133, 44, 32, { cols: 3, heat: 1.06 });
+  sash(g, panes, 358, 133, 42, 32, { cols: 3, heat: 0.69 });
+  box(g, 204, 136, 6, 7, "#4b5854");
+  box(g, 205, 137, 4, 1, "#a0ac9e");
+  scorched(g, 150, 104, 29, 296);
+  scorched(g, 324, 96, 37, 755);
+  return [{ x: 150, y: 105, w: 28, h: 22, seed: 17 }, { x: 324, y: 97, w: 36, h: 34, seed: 81 }];
+}
+
+function boardingHouse(g, panes) {
+  brick(g, 150, 48, 14, 38);
+  brick(g, 305, 41, 20, 54);
+  box(g, 310, 36, 4, 4, "#7a5244");
+  box(g, 318, 36, 4, 4, "#66453e");
+  box(g, 305, 64, 19, 2, "#533c34");
+  weatherboards(g, 119, 79, 245, 99, ["#786e60", "#a39b83", "#9c987f", "#7c7767"], 717);
+  weatherboards(g, 88, 133, 33, 44, ["#5d655f", "#77796a"], 803);
+  weatherboards(g, 362, 133, 31, 44, ["#727466", "#5e655e"], 589);
+  box(g, 119, 85, 245, 5, "rgba(41, 36, 34, .42)");
+  deck(g, 82, 176, 316);
+
+  corrugated(g, [[105, 86], [140, 54], [339, 54], [377, 86]], ["#666863", "#505451", "#333c3e"], 3, 289);
+  box(g, 140, 54, 199, 2, "#83827a");
+  line(g, 105, 86, 140, 54, "#b0a291");
+  line(g, 339, 54, 377, 86, "#878177");
+  box(g, 104, 84, 273, 2, "#aaa087");
+  box(g, 110, 86, 262, 2, "#63594e");
+
+  const gable = [[180, 86], [238, 43], [298, 86]];
+  polygon(g, gable, "#9a927b");
+  g.save(); path(g, gable); g.clip();
+  weatherboards(g, 179, 43, 120, 44, ["#827b6a", "#b3a78d", "#827660"], 661);
+  g.restore();
+  line(g, 177, 85, 238, 39, "#2b302f", 3);
+  line(g, 238, 39, 299, 85, "#2b302f", 3);
+  line(g, 180, 85, 238, 43, "#c1b498", 2);
+  line(g, 238, 43, 297, 85, "#a0967f", 2);
+  line(g, 190, 82, 238, 48, "#c2b498");
+  line(g, 238, 48, 289, 83, "#c2b498");
+  box(g, 238, 34, 2, 11, "#b3a68c");
+  box(g, 232, 59, 13, 12, "#4a4b43");
+  box(g, 233, 60, 11, 1, "#c9b99c");
+  for (let i = 0; i < 4; i++) box(g, 233, 62 + i * 2, 11, 1, "#827e6d");
+
+  sash(g, panes, 136, 93, 34, 28, { heat: 0.95 });
+  sash(g, panes, 179, 93, 26, 28);
+  sash(g, panes, 222, 89, 33, 29);
+  sash(g, panes, 273, 93, 25, 28);
+  sash(g, panes, 308, 93, 36, 28, { heat: 1.05 });
+  downpipe(g, 119, 89, 86);
+  downpipe(g, 357, 89, 86);
+
+  box(g, 104, 133, 272, 43, "rgba(29, 27, 26, .31)");
+  weatherboards(g, 111, 143, 88, 33, ["#655d50", "#868169", "#6f6c5b"], 521);
+  sash(g, panes, 118, 143, 16, 25, { cols: 1 });
+  sash(g, panes, 136, 142, 36, 27, { cols: 3, heat: 0.72 });
+  sash(g, panes, 175, 143, 16, 25, { cols: 1 });
+  sash(g, panes, 289, 144, 51, 23, { cols: 3, heat: 0.87 });
+  door(g, 220, 141, 38, 35, "#5c6456");
+
+  const porch = [[81, 138], [107, 121], [374, 121], [399, 138]];
+  corrugated(g, porch, ["#70716a", "#424b4a"], 3, 913);
+  line(g, 81, 138, 107, 121, "#a39883");
+  line(g, 374, 121, 399, 138, "#a39883");
+  box(g, 81, 137, 318, 2, "#aea28a");
+  box(g, 87, 139, 306, 2, "#6f6656");
+  plaque(g, 211, 125, 56, "RIMU HOUSE");
+
+  for (const [a, b] of [[97, 110], [193, 216], [262, 287], [341, 382]]) {
+    box(g, a, 164, b - a, 2, "#a99e85");
+    box(g, a, 173, b - a, 1, "#716a58");
+    for (let x = a + 2; x < b; x += 5) box(g, x, 165, 2, 8, "#847c69");
+  }
+  for (const x of [92, 108, 193, 211, 263, 349, 385]) post(g, x, 140, 36, true);
+  for (let i = 0; i < 3; i++) box(g, 214 - i * 2, 176 + i * 2, 50 + i * 4, 2, i % 2 ? "#50493d" : "#827462");
+  scorched(g, 176, 71, 23, 398);
+  scorched(g, 286, 71, 33, 591);
+  return [{ x: 176, y: 72, w: 24, h: 21, seed: 49 }, { x: 286, y: 72, w: 35, h: 31, seed: 107 }];
+}
+
+function factory(g, panes) {
+  brick(g, 374, 37, 23, 91);
+  box(g, 373, 44, 25, 3, "#805749");
+  box(g, 375, 62, 22, 1, "#654739");
+  box(g, 376, 79, 2, 32, "#865b49");
+  const metal = [[64, 108], [417, 108], [417, 179], [64, 179]];
+  corrugated(g, metal, ["#4c5658", "#6b6f6c", "#4a5353"], 4, 284);
+  box(g, 65, 112, 350, 4, "#515451");
+  box(g, 65, 116, 350, 1, "#81817a");
+  box(g, 64, 172, 353, 7, "#4a4440");
+  box(g, 65, 172, 351, 1, "#7e7364");
+  deck(g, 60, 177, 361);
+
+  const roof = [[57, 111], [151, 67], [151, 94], [243, 59], [243, 89], [333, 52], [333, 88],
+    [385, 79], [424, 111]];
+  corrugated(g, roof, ["#77726a", "#575a58", "#363d41"], 3, 657);
+  const crest = [[57, 110], [151, 67], [151, 94], [243, 59], [243, 89], [333, 52], [333, 88], [385, 79], [424, 110]];
+  crest.slice(0, -1).forEach(([x, y], i) => line(g, x, y, ...crest[i + 1], i % 2 ? "#8a887d" : "#a09785", 2));
+  for (const [x, y, w] of [[117, 86, 29], [207, 79, 31], [292, 73, 36]]) {
+    sash(g, panes, x, y, w, 11, { cols: 4, rows: 1, steel: true });
+  }
+  box(g, 56, 109, 369, 2, "#a39680");
+  box(g, 59, 111, 363, 2, "#54514c");
+
+  for (const x of [67, 176, 286, 411]) {
+    box(g, x, 114, 4, 59, "#3c4343");
+    box(g, x, 114, 1, 59, "#8a8273");
+    box(g, x + 1, 122, 1, 2, "#b0a490");
+  }
+  sash(g, panes, 79, 126, 77, 36, { heat: 1.02, cols: 5, rows: 3, steel: true });
+  sash(g, panes, 302, 126, 70, 36, { heat: 0.91, cols: 5, rows: 3, steel: true });
+  door(g, 383, 132, 20, 42, "#535d57");
+  box(g, 191, 124, 81, 54, "#342f2d");
+  box(g, 194, 126, 75, 5, "#969187");
+  box(g, 197, 129, 69, 48, gradient(g, 197, 129, 197, 177, ["#303638", "#3e4443", "#645345"]));
+  for (let y = 130; y < 159; y += 3) {
+    box(g, 197, y, 69, 1, "#272d30");
+    box(g, 197, y + 1, 69, 1, "#74726a");
+  }
+  box(g, 197, 160, 69, 17, gradient(g, 197, 160, 197, 177, ["#292625", "#462b23", "#9e4e27"]));
+  box(g, 194, 127, 3, 50, "#858079");
+  box(g, 266, 127, 3, 50, "#77736c");
+  panes.push({ x: 196, y: 158, w: 71, h: 21, heat: 0.9, cols: 1, rows: 1, steel: true });
+  plaque(g, 194, 115, 74, "WOOL WORKS", "#4d4e46", "#ddd0ae");
+  for (const x of [185, 276]) {
+    box(g, x, 164, 4, 15, "#444139");
+    box(g, x, 166, 4, 2, "#af8b48");
+    box(g, x, 171, 4, 2, "#89713f");
+  }
+  scorched(g, 210, 92, 29, 907);
+  scorched(g, 322, 83, 38, 119);
+  return [{ x: 210, y: 93, w: 30, h: 25, seed: 79 }, { x: 322, y: 84, w: 37, h: 33, seed: 121 }];
+}
+
+const getLayer = () => {
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  return canvas;
+};
+
+const plates = new Map();
+const builders = [school, boardingHouse, factory];
+
+// Cache the scenery and facade separately so the smoke can pass behind the building.
+function plate(id) {
+  if (plates.has(id)) return plates.get(id);
+  const index = scenes.findIndex((scene) => scene.id === id);
+  if (index < 0) throw new Error(`Unknown scene: ${id}`);
+  const site = getLayer(), facade = getLayer(), panes = [];
+  drawSite(site.getContext("2d"), index);
+  const fires = builders[index](facade.getContext("2d"), panes);
+  const layers = { site, facade, panes, fires };
+  plates.set(id, layers);
+  return layers;
+}
+
+const smokeTiles = [];
+
+function smokeTile(seed) {
+  const slot = seed % 7;
+  if (smokeTiles[slot]) return smokeTiles[slot];
+  const tile = document.createElement("canvas");
+  tile.width = 44;
+  tile.height = 34;
+  const g = tile.getContext("2d");
+  for (let y = 0; y < 34; y += 2) {
+    for (let x = 0; x < 44; x += 2) {
+      const n = noise(x * 89 + y * 13 + slot * 31);
+      const d = Math.hypot((x - 22) / 23, (y - 16) / 18);
+      const envelope = 1 - d + Math.sin(x * 0.24 + slot) * 0.13 + Math.sin(y * 0.36 - slot) * 0.12;
+      if (envelope < n * 0.45) continue;
+      const tone = n > 0.64 ? "91, 75, 71" : n > 0.36 ? "71, 62, 64" : "51, 48, 54";
+      box(g, x, y, 2, 2, `rgba(${tone}, ${Math.min(.88, envelope * 1.24)})`);
+    }
+  }
+  smokeTiles[slot] = tile;
+  return tile;
+}
+
+function plume(g, fire, t) {
+  const { x, y, w, seed } = fire;
+  for (let i = 0; i < 14; i++) {
+    const n = seed * 91 + i * 17;
+    const age = (i / 14 + t * (0.123 + 0.012 * noise(n))) % 1;
+    const spread = 14 + age * 47 + noise(n + 2) * 14;
+    const dx = age * age * 86 + (noise(n + 1) - 0.5) * (w + age * 28) + Math.sin(t * 0.8 + i) * 3;
+    const dy = 12 + age * 92;
+    g.globalAlpha = Math.sin(age * Math.PI) * 0.43;
+    g.drawImage(smokeTile(i), Math.round(x + dx - spread / 2), Math.round(y - dy - spread / 3),
+      Math.ceil(spread), Math.ceil(spread * 0.77));
+  }
+  g.globalAlpha = 1;
+}
+
+function tongue(g, baseX, baseY, w, h, lean, t, seed, layer) {
+  const palette = ["#963719", "#e55b20", "#fa8a2d", "#ffc356", "#ffe3a5"];
+  for (let row = 0; row < h; row++) {
+    const p = row / h;
+    const middle = baseX + lean * p * p + Math.sin(p * 5 + t + seed) * p * (w * 0.32);
+    const span = Math.max(1, Math.round(w * Math.pow(1 - p, .86) * (.85 + .16 * Math.sin(p * 8 - t + seed))));
+    if (p > .85 && ((row + Math.floor(t) + seed) % 5 === 0)) continue;
+    box(g, middle - span / 2, baseY - row, span, 1, palette[layer]);
+    if (span > 3 && p < 0.82 && layer < 4) {
+      const inner = Math.max(1, Math.round(span * (0.56 + .10 * Math.sin(row * .5 - t))));
+      box(g, middle - inner / 2 + ((seed + layer) % 2), baseY - row, inner, 1, palette[layer + 1]);
+    }
+  }
+}
+
+function flames(g, x, y, w, h, t, seed) {
+  const tick = Math.floor(t * 18) / 18;
+  const sway = Math.sin(tick * 7 + seed);
+  glow(g, x, y - h * 0.24, w * 0.87, "rgba(221, 72, 16, .33)");
+  for (let i = 0; i < 7; i++) {
+    const n = seed * 911 + i * 31;
+    const center = (i - 3) / 6;
+    const lean = (noise(n) - 0.38) * w * 0.4 + sway * 2;
+    const pulse = .72 + .16 * Math.sin(tick * (7 + noise(n + 1) * 7) + i * 1.8 + seed);
+    const baseX = x + center * w * .86 + Math.sin(tick * 6 + i) * 1.3;
+    const tall = Math.round(h * (1 - Math.abs(center) * 1.05) * pulse);
+    tongue(g, baseX, y + i % 2, w * .29, tall + 4, lean, tick * 8, i + seed, 0);
+    tongue(g, baseX + 1, y, w * .20, tall * .83, lean * .8, tick * 8, i + seed, 1);
+  }
+  for (let i = 0; i < 4; i++) {
+    const phase = tick * (9 + i) + i * 2.78 + seed;
+    const fx = x + (i - 1.5) * w * .17 + Math.sin(phase * .38) * 2;
+    const tall = h * (.34 + .13 * Math.sin(phase));
+    tongue(g, fx, y, w * .17, tall, 1 + sway * 3, tick * 11, seed + i, 2);
+    tongue(g, fx, y, w * .10, tall * .48, 1, tick * 11, seed + i + 3, 3);
+  }
+}
+
+function embers(g, fire, t, count) {
+  const { x, y, w, h, seed } = fire;
+  for (let i = 0; i < count; i++) {
+    const n = seed * 91 + i * 71;
+    const speed = .35 + noise(n + 5) * .54;
+    const age = (noise(n + 6) + t * speed) % 1;
+    const height = h * (.5 + noise(n + 1) * 1.95);
+    const drift = (noise(n + 2) - 0.32) * height;
+    const sx = Math.round(x + (noise(n + 3) - .5) * w * .69 + age * drift + Math.sin(age * 8 + i) * 4);
+    const sy = Math.round(y - 3 - height * age);
+    const a = (1 - age) * (.83 + .16 * Math.sin(t * 13 + i));
+    const color = i % 4 === 0 ? "255, 192, 91" : i % 3 === 0 ? "241, 108, 40" : "219, 76, 29";
+    if (i % 5 === 0 && age < .66) box(g, sx - 1, sy - 1, 3, 3, `rgba(${color}, ${a * .28})`);
+    box(g, sx, sy, 1 + (i % 13 === 0 && age < .46 ? 1 : 0), 1 + (i % 7 === 0 ? 1 : 0), `rgba(${color}, ${a})`);
+  }
+}
+
+function render(g, id, t) {
+  const { site, facade, panes, fires } = plate(id);
+  g.drawImage(site, 0, 0);
+  for (const fire of fires) {
+    plume(g, fire, t);
+    glow(g, fire.x, fire.y - 15, 75, "rgba(188, 67, 18, .21)");
+  }
+  g.drawImage(facade, 0, 0);
+  for (const pane of panes) {
+    const { x, y, w, h, heat } = pane;
+    const flicker = .82 + Math.sin(t * 7 + x) * .09 + Math.sin(t * 17 + y) * .04;
+    glow(g, x + w / 2, y + h * .69, w * .76,
+      `rgba(221, 87, 26, ${flicker * heat * .26})`);
+    g.save();
+    g.beginPath(); g.rect(x + 2, y + 2, w - 4, h - 4); g.clip();
+    flames(g, x + w * .37, y + h - 2, w * .70, h * heat, t, x);
+    flames(g, x + w * .76, y + h - 3, w * .48, h * heat * .73, t, x + 47);
+    embers(g, { x: x + w / 2, y: y + h - 2, w, h, seed: x }, t, 14);
+    g.restore();
+    sashBars(g, pane);
+    glow(g, x + w * .5, 184, 29, `rgba(186, 76, 30, ${flicker * heat * .105})`);
+  }
+  for (const fire of fires) {
+    glow(g, fire.x, fire.y + 1, fire.w * 1.54, "rgba(222, 83, 22, .26)");
+    flames(g, fire.x, fire.y, fire.w, fire.h, t, fire.seed);
+    embers(g, fire, t, 44);
+  }
+}
+
+function setup(canvas) {
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const g = canvas.getContext("2d", { alpha: false });
+  if (!g) throw new Error("This browser does not support a 2D canvas.");
+  g.imageSmoothingEnabled = false;
+  return g;
+}
+
+function renderStill(canvas, id) {
+  render(setup(canvas), id, 1.35);
+}
+
+function mountScene(canvas, id) {
+  const g = setup(canvas);
+  const beginning = 1.35;
+  let time = beginning, last = 0, frame = 0, paused = false;
+
+  function tick(now) {
+    if (paused) return;
+    if (!last) last = now;
+    if (now - last >= 31) {
+      time += Math.min(80, now - last) / 1000;
+      last = now;
+      render(g, id, time);
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
+  function setPaused(next) {
+    if (paused === next) return;
+    paused = next;
+    cancelAnimationFrame(frame);
+    last = 0;
+    if (!paused) frame = requestAnimationFrame(tick);
+  }
+
+  render(g, id, time);
+  frame = requestAnimationFrame(tick);
+  return {
+    pause: () => setPaused(true),
+    play: () => setPaused(false),
+    get paused() { return paused; },
+    restart() {
+      time = beginning;
+      last = 0;
+      render(g, id, time);
+      setPaused(false);
+    },
+    destroy() { setPaused(true); },
+  };
+}
+
+return{plate}})();
+const BK=.3,BX=338-55*BK,BY=139-180*BK,BC={};
+function bld(){const id=NSS.bld;if(!BC[id]){const p=BLD.plate(id),r=p.panes.slice().sort((a,b)=>Math.hypot(a.x-p.panes[0].x,a.y-p.panes[0].y)-Math.hypot(b.x-p.panes[0].x,b.y-p.panes[0].y));BC[id]={img:p.facade.toDataURL(),rooms:r,roof:p.fires}}return BC[id]}
+/* room i catches once the fire passes its share of 0 to 0.65; the roof goes after that */
+const bldLit=(fl,i,n)=>fl>.03+.62*i/n;
+function bldSvg(b,dk,fl){const B=bld(),n=B.rooms.length;let g="<g transform='translate(0 "+(139*(1-b)).toFixed(2)+") scale(1 "+b.toFixed(3)+")'><image href='"+B.img+"' x='"+BX+"' y='"+BY+"' width='"+480*BK+"' height='"+216*BK+"' style='filter:brightness("+(1-dk).toFixed(2)+")'/>";B.rooms.forEach((p,i)=>{if(bldLit(fl,i,n))g+="<rect x='"+(BX+(p.x+2)*BK)+"' y='"+(BY+(p.y+2)*BK)+"' width='"+(p.w-4)*BK+"' height='"+(p.h-4)*BK+"' fill='#f26a1b' opacity='.7'/>"});return g+'</g>'}
+function bldFx(fl,pf,Pt,bf,ff,bs,sp){const B=bld(),n=B.rooms.length,q=HTR.s,R=Math.random,
+at=(a,px,py,type,sc)=>a.push(new Pt(BX+px*BK,139-(139-BY-py*BK)*NSS.b,type,q,sc));
+B.rooms.forEach((p,i)=>{if(!bldLit(fl,i,n))return;for(let j=0;j<2;j++)if(R()<pf)at(ff,p.x+R()*p.w,p.y+p.h-R()*4,'fire',.55+.8*fl);if(R()<.08)at(bs,p.x+p.w/2,p.y,'smoke',.9)});
+B.roof.forEach((f,i)=>{if(fl<.55+.12*i)return;for(let j=0;j<4;j++)if(R()<pf)at(j<2?bf:ff,f.x+(R()-.5)*f.w*2,f.y+R()*8,'fire',.8+1.6*fl);if(R()<.6)at(bs,f.x,f.y-20,'smoke',1.25);if(R()<.5)at(sp,f.x+(R()-.5)*60,f.y,'spark',1)});
+if(fl>.85)for(let j=0;j<6;j++)at(ff,75+R()*340,110+R()*55,'fire',1.4+fl)}
+function monWater(x0,y0,f,tn){const xe=HTR.hit+16,ye=126;NSS.hw+=f;NSS.imp.push([xe,ye,Math.min(1,f/800)]);return wStream(x0,y0,(x0+xe)/2,88,xe,ye,Math.min(10,4+f/250),tn,true)}
 // Tour button, LEAVE INCIDENT button (end-of-incident checks then debrief) and start-up
 $('#lopy').onclick=()=>{$('#lopq').style.display='none';const s=S;if(s.primed){s.primed=0;s.rset=IDLE;s.leak=1;s.did.lop=1;s.xs=[['Loss of prime! Open TANK TO PUMP',S=>S.ttp,'ttp'],['Close the suction inlet valve',S=>!S.inlet,'inlet'],['Check the pressure and flow are back (watch the gauges)',S=>S.ttp&&!S.inlet&&tsum(S)>50,''],['Radio crews to dial down and withdraw to a place of safety',S=>S.did.radio,'radio'],['When all crews have confirmed they are safe, shut off deliveries, idle and disengage the pump',S=>S.did.crewsOK&&!S.dl.some(x=>x)&&!S.reel[0]&&!S.reel[1]&&!S.hd&&!S.pto,'dl0'],['Reposition suction hose and get another prime',S=>S.did.reprimed&&S.primed,'susp'],['Refill tank using a delivery to the rear Tank Fill Inlet, and brim the tank',S=>S.did.brim2,'tf'],['Shut the tank fill delivery and relieve its pressure using Tank Brim',S=>S.did.brim3,'brim'],['Re-establish deliveries as required',S=>S.did.reest,'dl0'],['At end of incident, remove suction hose, close the inlet and close all the lockers',S=>S.did.reest&&!S.susp&&!S.inlet&&!S.lock[0]&&!S.lock[1],'susp']];log('info','Prime lost – air leak on the suction')}};
 /**
@@ -1498,7 +2253,7 @@ up(){const q=this.q;this.x+=this.vx;this.y+=this.vy;this.l++;if(this.ty=='fire')
 dr(c){const p=this.l/this.ml,x=this.x,y=this.y;let g;if(this.ty=='fire'){const gg=Math.floor(225*(1-p)),b=Math.floor(65*Math.max(0,.55-p)),s=Math.max(.05,this.sz);g=c.createRadialGradient(x,y,0,x,y,s);g.addColorStop(0,`rgba(255,${gg},${b},${(1-p)*.72})`);g.addColorStop(1,'rgba(255,20,0,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,s,0,6.2832);c.fill()}else if(this.ty=='smoke'){const a=p<.18?p/.18*.38:(1-p)*.38,sh=Math.floor(28+p*26);g=c.createRadialGradient(x,y,0,x,y,this.sz);g.addColorStop(0,`rgba(${sh},${sh},${sh+4},${a})`);g.addColorStop(1,`rgba(${sh},${sh},${sh+4},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,this.sz,0,6.2832);c.fill()}else if(this.ty=='spark'){c.fillStyle=`rgba(255,${Math.floor(175+Math.random()*80)},75,${1-p})`;c.beginPath();c.arc(x,y,this.sz,0,6.2832);c.fill()}else if(this.ty=='steam'){const a=p<.2?p/.2*.28:(1-p)*.28;g=c.createRadialGradient(x,y,0,x,y,this.sz);g.addColorStop(0,`rgba(215,232,245,${a})`);g.addColorStop(1,'rgba(180,205,225,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,this.sz,0,6.2832);c.fill()}else{c.fillStyle=`rgba(190,235,255,${(1-p)*.75})`;c.beginPath();c.arc(x,y,this.sz,0,6.2832);c.fill()}}}
 const hx=l=>HTR.x+HTR.s*l,hy=l=>HTR.y+HTR.s*(368-(368-l)*NSS.b),cx=l=>CTR.x+CTR.s*l,cy=l=>CTR.y+CTR.s*(394-(394-l)*NSS.b),HB=[[95,145,1.35,2,32],[155,110,1.55,2,36],[210,85,1.8,3,42],[265,115,1.5,2,36],[325,150,1.3,2,30],[118,282,.9,2,42],[302,282,.9,2,42]],HF=[[135,124,1,2,22],[306,34,.8,1,14],[118,244,.72,1,28],[302,244,.72,1,28]],CF=[[315,348,1.05,4,68],[215,325,.85,3,58],[300,386,.65,1,24]],HG=[[110,255,1.3,3,80],[210,270,1.5,3,110],[310,255,1.3,3,80],[210,205,1.6,3,170],[210,150,1.6,2,180]],CG=[[110,345,1,3,70],[240,330,1.1,3,90],[330,345,1,3,60]];
 let bs=[],bf=[],ff=[],sp=[],st=[],dp=[],last=0,acc=0;
-const cap=(a,n)=>{if(a.length>n)a.splice(0,a.length-n)},step=()=>{const fl=NSS.fl,car=NSS.car,qh=HTR.s,qc=CTR.s,R=Math.random;if(fl>.03){const pf=Math.min(1,fl*1.2);if(!car){for(const e of HB)for(let i=0;i<e[3];i++)if(R()<pf)bf.push(new Pt(hx(e[0]+(R()-.5)*e[4]),hy(e[1]+R()*5),'fire',qh,e[2]*(.4+1.4*fl)));if(R()<.75*pf)bs.push(new Pt(hx(140+R()*140),hy(75),'smoke',qh,1.25));for(const e of HF)for(let i=0;i<e[3];i++)if(R()<pf)ff.push(new Pt(hx(e[0]+(R()-.5)*e[4]),hy(e[1]+R()*5),'fire',qh,e[2]*(.4+1.4*fl)));for(const e of HG)for(let i=0;i<e[3];i++)if(R()<Math.max(0,(fl-.55)/.45))ff.push(new Pt(hx(e[0]+(R()-.5)*e[4]),hy(e[1]+R()*5),'fire',qh,e[2]*(.4+1.4*fl)));if(fl<.3&&R()<.5)bs.push(new Pt(hx(150+R()*100),hy(160),'smoke',qh,1.1));if(R()<.85*pf)sp.push(new Pt(hx(95+R()*230),hy(95+R()*60),'spark',qh))}else{for(const e of CF)for(let i=0;i<e[3];i++)if(R()<pf)ff.push(new Pt(cx(e[0]+(R()-.5)*e[4]),cy(e[1]+R()*6),'fire',qc,e[2]*(.4+1.4*fl)));if(R()<.8*pf)bs.push(new Pt(cx(280+R()*60),cy(312),'smoke',qc,1.05));if(R()<.55*pf)bs.push(new Pt(cx(190+R()*55),cy(295),'smoke',qc,.95));for(const e of CG)for(let i=0;i<e[3];i++)if(R()<Math.max(0,(fl-.55)/.45))ff.push(new Pt(cx(e[0]+(R()-.5)*e[4]),cy(e[1]+R()*6),'fire',qc,e[2]*(.4+1.4*fl)));if(fl<.3&&R()<.5)bs.push(new Pt(cx(240+R()*40),cy(300),'smoke',qc,.95));if(R()<.55*pf)sp.push(new Pt(cx(210+R()*130),cy(335),'spark',qc))}}
+const cap=(a,n)=>{if(a.length>n)a.splice(0,a.length-n)},step=()=>{const fl=NSS.fl,car=NSS.car,qh=HTR.s,qc=CTR.s,R=Math.random;if(fl>.03){const pf=Math.min(1,fl*1.2);if(NSS.bld){bldFx(fl,pf,Pt,bf,ff,bs,sp)}else if(!car){for(const e of HB)for(let i=0;i<e[3];i++)if(R()<pf)bf.push(new Pt(hx(e[0]+(R()-.5)*e[4]),hy(e[1]+R()*5),'fire',qh,e[2]*(.4+1.4*fl)));if(R()<.75*pf)bs.push(new Pt(hx(140+R()*140),hy(75),'smoke',qh,1.25));for(const e of HF)for(let i=0;i<e[3];i++)if(R()<pf)ff.push(new Pt(hx(e[0]+(R()-.5)*e[4]),hy(e[1]+R()*5),'fire',qh,e[2]*(.4+1.4*fl)));for(const e of HG)for(let i=0;i<e[3];i++)if(R()<Math.max(0,(fl-.55)/.45))ff.push(new Pt(hx(e[0]+(R()-.5)*e[4]),hy(e[1]+R()*5),'fire',qh,e[2]*(.4+1.4*fl)));if(fl<.3&&R()<.5)bs.push(new Pt(hx(150+R()*100),hy(160),'smoke',qh,1.1));if(R()<.85*pf)sp.push(new Pt(hx(95+R()*230),hy(95+R()*60),'spark',qh))}else{for(const e of CF)for(let i=0;i<e[3];i++)if(R()<pf)ff.push(new Pt(cx(e[0]+(R()-.5)*e[4]),cy(e[1]+R()*6),'fire',qc,e[2]*(.4+1.4*fl)));if(R()<.8*pf)bs.push(new Pt(cx(280+R()*60),cy(312),'smoke',qc,1.05));if(R()<.55*pf)bs.push(new Pt(cx(190+R()*55),cy(295),'smoke',qc,.95));for(const e of CG)for(let i=0;i<e[3];i++)if(R()<Math.max(0,(fl-.55)/.45))ff.push(new Pt(cx(e[0]+(R()-.5)*e[4]),cy(e[1]+R()*6),'fire',qc,e[2]*(.4+1.4*fl)));if(fl<.3&&R()<.5)bs.push(new Pt(cx(240+R()*40),cy(300),'smoke',qc,.95));if(R()<.55*pf)sp.push(new Pt(cx(210+R()*130),cy(335),'spark',qc))}}
 for(const m of NSS.imp){const w=m[2];for(let i=0;i<3;i++)if(R()<w)dp.push(new Pt(m[0]+(R()-.5)*3,m[1]+(R()-.5)*2,'drop',.28));if(R()<.65*w&&fl>.1)st.push(new Pt(m[0]+(R()-.5)*5,m[1]-1.5,'steam',.28,1.1))}
 cap(bs,200);cap(bf,300);cap(ff,350);cap(sp,120);cap(st,90);cap(dp,100)},
 tick=ts=>{requestAnimationFrame(tick);const pc=(()=>{try{if(popWin&&!popWin.closed){const b=popWin.document.getElementById('fxb'),f=popWin.document.getElementById('fxf');if(b&&f&&b.getBoundingClientRect().width>=2)return[b,f]}}catch(e){}return null})(),r=cb.getBoundingClientRect(),mo=!document.hidden&&r.width>=2;if(!mo&&!pc)return;if(mo){const w=Math.round(r.width*(window.devicePixelRatio||1));if(cb.width!==w){cb.width=cf.width=w;cb.height=cf.height=Math.round(w*130/460)}}if(!last)last=ts;acc+=Math.min(100,ts-last);last=ts;let n=0;while(acc>=16.7&&n<3){acc-=16.7;n++;step();for(const a of [bs,bf,ff,sp,st,dp]){for(const p of a)p.up();for(let i=a.length-1;i>=0;i--)if(a[i].l>=a[i].ml)a.splice(i,1)}}
