@@ -1370,7 +1370,7 @@ $('#oicsb').onclick=()=>{$('#oic').style.display='none';if(S.tm)S.tm.sbT=10};
 /* Round 69: scripted pressure-fed scenarios (7 School, 8 Factory, 9 Boarding house). Step = [kind, delivery ids, pop-up, option].
 No random nozzle changes or FF requests. Delivery ids: L0-L3 = LPD 1-4, R0 = N/S hose reel, R1 = O/S hose reel. */
 const P='OIC: Pump operator, ',UC='Unable to make contact with crews.',HRS=[60,115,180,230],
-SCN={7:{n:'School fire',sup:2000,q:[
+SCN={7:{n:'School fire',sup:2100,q:[
 ['on','R1',P+'we are on pressure fed – water on the O/S hose reel, front door.'],
 ['on','L0',P+'second crew has arrived – water on LPD 1, far end of the block.'],
 ['on','L1',P+'water on LPD 2 – internal cut-off to protect the admin block.'],
@@ -1391,7 +1391,7 @@ SCN={7:{n:'School fire',sup:2000,q:[
 ['on','L3',P+'water on LPD 4 – internal attack, Sector 2.'],
 ['reloc','',"Crew: We're relocating – water off. Not sure which delivery we are, but we've shut off water at the nozzle. Hope you can work it out."],
 ['on','R1',P+'I need water on the O/S hose reel quickly to cool the truck – low pressure is fine.','lp'],['end']]},
-9:{n:'Boarding house fire',sup:1850,q:[
+9:{n:'Boarding house fire',sup:1950,q:[
 ['on','L0',P+'we are on pressure fed – water on LPD 1, front door.'],
 ['on','R1',P+'persons reported – water on the O/S hose reel for search and rescue.'],
 ['on','L1',P+'second crew – water on LPD 2 to the rear.'],
@@ -1423,7 +1423,7 @@ else if(c.k=='quiet'||c.k=='reopen'){if(c.t>(c.k=='reopen'?14:4)){s.nz[ix(id)]=c
 else if(c.k=='auto'){if(c.t>12){if(s.mode!='auto'||s.stage!='LP')flag('autoone');scNext(tm,1)}}
 else if(c.k=='shut'||c.k=='reloc'){if(c.t>1)s.nz[ix(id)]=0;if(c.closed)scNext(tm,1)}
 else if(c.k=='ask2'){if(c.closed)scNext(tm,1)}
-else if(c.k=='still'){if(c.noContact)scNext(tm,1);else if(c.closed)scNext(tm,!!c.contacted)}
+else if(c.k=='still'){/* Round 72: repeat the order at 20 s, move on at 30 s; the timer never awards a pass */if(c.contacted)c.ct=(c.ct||0)+d;if(c.noContact)scNext(tm,1);else if(c.closed)scNext(tm,!!c.contacted);else if(c.contacted){if(c.ct>30){tm.notes.push('The crew shut their nozzle but the delivery was not shut down.');scNext(tm,0)}}else if(c.t>30){tm.notes.push("You didn't check with the crew. Use Confirm with crews before deciding whether to shut a flowing delivery.");scNext(tm,0)}else if(c.t>20&&!c.rep){c.rep=1;scSay(c.txt)}}
 else if(c.k=='surge'){c.w+=d;
 /* raise real nozzle settings one step at a time until flow out is 150 to 300 L/min over the supply */
 if(!c.set&&c.w>=1){c.w=0;if(out>sup+150)c.set=1;else{let best=null;for(let i=0;i<6;i++){if(!(s.f[i]>10)||(tm.mon&&i==2))continue;const nx=(i<4?SETS:HRS).find(v=>v>s.lfs[i]);if(!nx||nx>(tm.cap[i]??9999))continue;const e=Math.abs(out+s.f[i]*(nx/s.lfs[i]-1)-sup-215);if(!best||e<best.e)best={i,nx,e}}
